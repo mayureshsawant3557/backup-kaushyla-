@@ -57,19 +57,15 @@ export default defineConfig({
             '@': fileURLToPath(new URL('./src', import.meta.url))
         }
     },
-    //server: {
-    //    proxy: {
-    //        '^/weatherforecast': {
-    //            target,
-    //            secure: false
-    //        }
-    //    },
-    //    port: 3000,
-    //    https: {
-    //        key: fs.readFileSync('./localhost+1-key.pem'),
-    //        cert: fs.readFileSync('./localhost+1.pem'),
-    //    }
-    //},
+    server: {
+        proxy: {
+            '/api': {
+                target: 'http://localhost:5279',
+                changeOrigin: true,
+                secure: false,
+            }
+        }
+    },
     build: {
         terserOptions: {
             compress: {

@@ -5,10 +5,10 @@
  * Responsibilities:
  * 1. Web Speech API (SpeechRecognition / webkitSpeechRecognition) Lifecycle Management.
  * 2. Supported Locales: Marathi ('mr-IN'), Indian English ('en-IN'), and Hindi ('hi-IN').
- * 3. Interim transcript streaming and debounced final transcript submission.
+ * 3. Real-time interim transcript streaming and final transcript submission.
  * 4. Duplicate transcript suppression & repeated event prevention.
  * 5. Audio Context unlocking & state coordination with neural voice playback.
- * 6. Graceful error handling for microphone permissions, network drops, and unsupported browsers.
+ * 6. Graceful error handling for microphone permissions, network drops, and browser support.
  */
 
 import {
@@ -57,8 +57,8 @@ export function getFriendlySpeechErrorMessage(errorCode, lang = 'mr') {
                 : 'No speech detected. Please try speaking again.';
         case 'network':
             return isMr
-                ? 'व्हॉइस इनपुटसाठी नेटवर्क समस्या आली आहे. कृपया इंटरनेट तपासा.'
-                : 'Network error encountered during voice recognition. Please check your connection.';
+                ? 'व्हॉइस इनपुटसाठी नेटवर्क समस्या आली आहे. कृपया इंटरनेट तपासा किंवा Google Chrome / Edge वापरा.'
+                : 'Network error encountered during voice recognition. Please check your connection or use Google Chrome / Edge.';
         case 'audio-capture':
             return isMr
                 ? 'मायक्रोफोन सापडला नाही किंवा तो सुरू नाही.'
@@ -72,7 +72,7 @@ export function getFriendlySpeechErrorMessage(errorCode, lang = 'mr') {
 
 /**
  * SpeechInputCoordinator
- * Singleton-capable coordinator managing Web Speech API state, interim streaming,
+ * Coordinator managing Web Speech API state, interim streaming,
  * auto-endpointing, and duplicate transcript prevention.
  */
 export class SpeechInputCoordinator {
@@ -81,28 +81,21 @@ export class SpeechInputCoordinator {
         this.isListening = false;
         this.lastFinalTranscript = '';
         this.lastSubmissionTimestamp = 0;
-        this.duplicateWindowMs = 1200; // Prevent resubmitting exact same final transcript within 1.2s
-        this.silenceTimeoutId = null;
-        this.silenceGraceMs = 1800; // Auto-endpointing grace period
+        this.duplicateWindowMs = 1200;
+        this.hasDispatchedFinal = false;
     }
 
     /**
      * Checks if the active browser supports Web Speech API.
      */
     isSupported() {
-        return isSpeechRecognitionSupported();
+        if (typeof window === 'undefined') return false;
+        return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
     }
 
     /**
      * Initialize and start speech recognition session.
-     * 
-     * @param {Object} options
-     * @param {string} options.lang - 'mr', 'en', or 'hi'
-     * @param {Function} options.onStart - Callback on session start
-     * @param {Function} options.onInterim - Callback receiving interim transcript string
-     * @param {Function} options.onFinal - Callback receiving final debounced transcript string
-     * @param {Function} options.onError - Callback receiving error message string
-     * @param {Function} options.onEnd - Callback on session completion
+     * Uses pure native browser SpeechRecognition directly without device interference.
      */
     start({ lang = 'mr', onStart, onInterim, onFinal, onError, onEnd } = {}) {
         if (!this.isSupported()) {
@@ -110,24 +103,25 @@ export class SpeechInputCoordinator {
                 ? 'आपल्या ब्राउझरमध्ये व्हॉइस इनपुट उपलब्ध नाही. कृपया Google Chrome किंवा Microsoft Edge वापरा.'
                 : 'Voice recognition is not supported in this browser. Please use Google Chrome or Microsoft Edge.';
             if (onError) onError(err);
+            if (onEnd) onEnd();
             return false;
         }
 
-        // 1. Immediately abort any active recognition or neural speech playback
+        // 1. Immediately abort any active recognition or speech playback
         this.stop();
         stopSpeaking();
         unlockAudio();
 
-        const SpeechRecognition = typeof window !== 'undefined'
-            ? (window.SpeechRecognition || window.webkitSpeechRecognition)
-            : null;
+        this.hasDispatchedFinal = false;
 
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRecognition) {
             return false;
         }
 
         try {
             this.recognizer = new SpeechRecognition();
+            // Single-utterance standard mode (most stable across Chromium versions)
             this.recognizer.continuous = false;
             this.recognizer.interimResults = true;
             this.recognizer.lang = resolveSpeechLocale(lang);
@@ -152,7 +146,7 @@ export class SpeechInputCoordinator {
                     }
                 }
 
-                // Handle interim text streaming for immediate visual feedback
+                // Handle interim text streaming for real-time visual feedback
                 const cleanInterim = interim.trim();
                 if (cleanInterim && onInterim) {
                     onInterim(cleanInterim);
@@ -168,8 +162,9 @@ export class SpeechInputCoordinator {
                     if (!isDuplicate) {
                         this.lastFinalTranscript = cleanFinal;
                         this.lastSubmissionTimestamp = now;
+                        this.hasDispatchedFinal = true;
 
-                        // Cleanly stop listening before dispatching final text
+                        // Cleanly mark listening as done before dispatching final text
                         this.isListening = false;
                         if (onFinal) {
                             onFinal(cleanFinal);
@@ -181,13 +176,23 @@ export class SpeechInputCoordinator {
             this.recognizer.onerror = (event) => {
                 this.isListening = false;
                 const errCode = event.error || 'unknown';
+                console.warn('[SpeechInputCoordinator] SpeechRecognition error:', errCode);
+
                 // Silence 'no-speech' gracefully without loud user alarms
                 if (errCode === 'no-speech') {
                     if (onEnd) onEnd();
                     return;
                 }
+
+                // Silence 'aborted' cleanly when stopped by user
+                if (errCode === 'aborted') {
+                    if (onEnd) onEnd();
+                    return;
+                }
+
                 const friendlyMsg = getFriendlySpeechErrorMessage(errCode, lang);
                 if (onError) onError(friendlyMsg);
+                if (onEnd) onEnd();
             };
 
             this.recognizer.onend = () => {
@@ -198,10 +203,12 @@ export class SpeechInputCoordinator {
             this.recognizer.start();
             return true;
         } catch (e) {
+            console.error('[SpeechInputCoordinator] start() exception:', e);
             this.isListening = false;
             if (onError) {
                 onError(getFriendlySpeechErrorMessage('audio-capture', lang));
             }
+            if (onEnd) onEnd();
             return false;
         }
     }
@@ -223,10 +230,6 @@ export class SpeechInputCoordinator {
             this.recognizer = null;
         }
         this.isListening = false;
-        if (this.silenceTimeoutId) {
-            clearTimeout(this.silenceTimeoutId);
-            this.silenceTimeoutId = null;
-        }
     }
 
     /**

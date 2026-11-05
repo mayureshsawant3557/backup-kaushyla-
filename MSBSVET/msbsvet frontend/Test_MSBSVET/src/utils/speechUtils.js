@@ -440,7 +440,7 @@ export function speakText(text, lang = 'mr', { onStart, onEnd, onError } = {}) {
         ? 'mr'
         : ((lang === 'hi' || lang === 'hi-IN' || lang === 'hindi') ? 'hi' : 'en');
     const selectedEngine = normalizedLang === 'mr' ? 'somya' : 'google';
-    const allowFallback = normalizedLang !== 'mr';
+    const allowFallback = true;
     console.log(`[Kaushalya Voice] [SID:${sessionId}] Starting playback pipeline for ${chunks.length} chunk(s) via ${selectedEngine.toUpperCase()} (${normalizedLang})`);
 
     // Arm initial watchdog (will be refreshed as chunks play)
@@ -584,7 +584,7 @@ export function speakText(text, lang = 'mr', { onStart, onEnd, onError } = {}) {
             const arrayBuffer = await fetchChunkBuffer(idx);
             if (sessionId !== activeSpeechSessionId) return;
 
-            const blob = new Blob([arrayBuffer], { type: 'audio/wav' });
+            const blob = new Blob([arrayBuffer], { type: 'audio/mpeg' });
             currentAudioUrl = URL.createObjectURL(blob);
             const audio = new Audio(currentAudioUrl);
             currentAudio = audio;

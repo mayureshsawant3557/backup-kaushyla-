@@ -176,7 +176,7 @@ const SmartVoiceAssistant = () => {
     });
 
     const [activeSpeakingMsgId, setActiveSpeakingMsgId] = useState(null);
-    const [ttsEngine] = useState('somya');
+    const [ttsEngine, setTtsEngine] = useState('somya');
     const [autoplayBlockedHint, setAutoplayBlockedHint] = useState(false);
     const [showFieldDetails, setShowFieldDetails] = useState(false);
 
@@ -2423,9 +2423,11 @@ const SmartVoiceAssistant = () => {
             },
             onInterim: (interim) => {
                 setInterimTranscript(interim);
+                setInputMessage(interim);
             },
             onFinal: (finalText) => {
                 setInterimTranscript('');
+                setInputMessage(finalText);
                 isListeningRef.current = false;
                 sendMessage(finalText);
             },

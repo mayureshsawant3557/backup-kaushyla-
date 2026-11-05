@@ -392,12 +392,11 @@ async def text_to_speech(req: TTSRequest):
             somya_failure_reason = str(ex)
             logger.warning(f"Somya-IndicTTS service error at {tts_url}: {ex}")
 
-        # When primary voice is Somya and silent fallback is not explicitly permitted, fail gracefully
-        if engine == "somya" and not req.allow_fallback:
-            raise HTTPException(
-                status_code=503,
-                detail=f"Somya IndicTTS voice engine unavailable: {somya_failure_reason}. Silent fallback to a different voice is suppressed."
-            )
+        # When Somya is unreachable, log warning and gracefully fall back to Google Indic TTS
+        logger.warning(
+            f"Somya IndicTTS voice engine unavailable at {tts_url}: {somya_failure_reason}. "
+            f"Falling back to Google Indic TTS for voice playback."
+        )
 
     # 2. Parler TTS execution on GPU (if explicitly requested)
     if engine == "parler":

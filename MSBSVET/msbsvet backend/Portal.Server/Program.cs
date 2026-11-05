@@ -112,14 +112,30 @@ builder.Services.AddInfrastructure(builder.Configuration);
 // Initialize Firebase
 if (FirebaseApp.DefaultInstance == null)
 {
-    var firebaseCredentials = builder.Configuration.GetSection("Firebase:Credentials").Get<Dictionary<string, string>>();
-    var firebaseJson = System.Text.Json.JsonSerializer.Serialize(firebaseCredentials);
-
-    FirebaseApp.Create(new AppOptions()
+    try
     {
-        //Credential = GoogleCredential.FromFile("pushnotification-b5259-firebase-adminsdk-fbsvc-ec65c95fa4.json")
-        Credential = GoogleCredential.FromJson(firebaseJson)
-    });
+        var firebaseCredentials = builder.Configuration.GetSection("Firebase:Credentials").Get<Dictionary<string, string>>();
+        var privateKey = firebaseCredentials != null && firebaseCredentials.TryGetValue("private_key", out var pk) ? pk : null;
+
+        if (!string.IsNullOrWhiteSpace(privateKey) && !privateKey.Contains("PLACEHOLDER"))
+        {
+            var firebaseJson = System.Text.Json.JsonSerializer.Serialize(firebaseCredentials);
+
+            FirebaseApp.Create(new AppOptions()
+            {
+                //Credential = GoogleCredential.FromFile("pushnotification-b5259-firebase-adminsdk-fbsvc-ec65c95fa4.json")
+                Credential = GoogleCredential.FromJson(firebaseJson)
+            });
+        }
+        else
+        {
+            Console.WriteLine("[Warning] Firebase credentials are not configured or contain placeholders. Skipping Firebase initialization.");
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"[Warning] Failed to initialize Firebase: {ex.Message}. Continuing startup.");
+    }
 }
 
 // Initialize Background Service
