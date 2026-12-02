@@ -135,7 +135,7 @@ export default function MasterProjectConfiguration() {
   useEffect(() => {
     const user = JSON.parse(sessionStorage.getItem("userInfoAll"));
     if (!user || Number(user.UserTypeID) !== 11) {
-      window.location.href = "http://localhost:5173/react";
+      window.location.href = `${window.location.origin}`;
     }
   }, []);
 
@@ -544,7 +544,7 @@ export default function MasterProjectConfiguration() {
                 <button
                   type="button"
                   onClick={() => {
-                    window.location.href = "http://localhost:5173/react";
+                    window.location.href = `${window.location.origin}`;
                   }}
                   title="Close"
                   className="flex items-center gap-2 pl-2 pr-2 py-2 bg-rose-600 hover:bg-rose-600 text-white text-xs font-semibold rounded-full transition-all active:scale-95 shadow-sm"

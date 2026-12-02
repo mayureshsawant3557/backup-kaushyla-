@@ -898,29 +898,43 @@ public class AutoLoginRequest
     {
         try
         {
-            //if (request == null || request.UserID <= 0 || string.IsNullOrEmpty(request.UserPassword))
-            //{
-            //    return BadRequest("Required information is missing");
-            //}
+            if (request == null)
+                return BadRequest("Request information is missing.");
 
             string result = _accountService.UpdateUserPassword(
                 request.UserID,
                 request.UserPassword,
                 request.UserLoginID,
-                request.IPAddress);
+                request.IPAddress
+            );
 
-            if (result.ToUpper() == "Y")
+            // Remove extra spaces before checking the result
+            result = result?.Trim();
+
+            if (string.Equals(result, "Y", StringComparison.OrdinalIgnoreCase))
             {
-                return Ok("Password has been updated successfully");
+                return Ok(new
+                {
+                    success = true,
+                    message = "Password has been updated successfully."
+                });
             }
-            else
+
+            return BadRequest(new
             {
-                return BadRequest(result);
-            }
+                success = false,
+                message = string.IsNullOrWhiteSpace(result)
+                    ? "Password was updated, but the service returned an empty result."
+                    : result
+            });
         }
         catch (Exception ex)
         {
-            return StatusCode(500, $"Internal server error: {ex.Message}");
+            return StatusCode(500, new
+            {
+                success = false,
+                message = ex.Message
+            });
         }
     }
 

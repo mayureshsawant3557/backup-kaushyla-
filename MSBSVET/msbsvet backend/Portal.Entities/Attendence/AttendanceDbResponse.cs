@@ -86,3 +86,51 @@ public class AttendanceUserResponse
     public decimal? PunchOutLatitude { get; set; }
     public decimal? PunchOutLongitude { get; set; }
 }
+
+public class UserInstituteDto
+{
+    public long CollegeId { get; set; }
+    public string CollegeName { get; set; }
+    public decimal? InstituteLatitude { get; set; }
+    public decimal? InstituteLongitude { get; set; }
+    public decimal? AllowedRange { get; set; }
+    public bool IsCourseBasedAttendance { get; set; }
+    public List<UserCourseDto> Courses { get; set; } = new();
+    public bool IsSelected { get; set; } = false;
+    
+}
+
+public class UserCourseDto
+{
+    public long CourseId { get; set; }
+    public string CourseName { get; set; }
+    public string CourseCode { get; set; }
+    public bool IsCourseSelected { get; set; }
+}
+
+public class DashboardDto
+{
+    public long UserId { get; set; }
+    public int UserTypeId { get; set; }
+    public string UserLoginId { get; set; }
+    public string UserName { get; set; }
+    public string MobileNo { get; set; }
+    public string EmailId { get; set; }
+
+    public bool HasValidInstitute { get; set; }
+    public string ProfilePhotoUrl { get; set; }
+
+    public bool FaceEnrolled { get; set; }
+    public string? EnrolledPhotoUrl { get; set; }
+
+    //public List<UserInstituteDto> Institutes { get; set; } = new();
+
+    public DateTime? PunchInTime { get; set; }
+    public DateTime? PunchOutTime { get; set; }
+    public string Status { get; set; }
+
+    public int Present { get; set; }
+    public int Absent { get; set; }
+    public int Incomplete { get; set; }
+    public int TotalWorkingDays { get; set; }
+}

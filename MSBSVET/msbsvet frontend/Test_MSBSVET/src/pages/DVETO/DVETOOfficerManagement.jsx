@@ -11,53 +11,172 @@ import { GetDVETOManagementDetails } from "../../Endpoints_All/Base/DVETO";
 import { GetStaffID } from '../../Endpoints_All/Base/masterData';
 import agent from '../../lib/api/agent';
 
-const DVETO_ROLE_CONFIG = [
-    {
-        key: "authorizedRep",
-        label: "Authorized Representative of DVETO",
-        apiLabel: "DVETOOfficer",
-        button: "Add Authorized Representative of DVETO",
-        updateButton: "Update Authorized Representative of DVETO",
-        ManagementTypeID: 5,
-        required: true
-    },
-    {
-        key: "dvetoOfficer",
-        label: "District Vocational Education and Training Officer",
-        apiLabel: "District Vocational Education and Training Officer",
-        button: "Add District Vocational Education and Training Officer",
-        updateButton: "Update District Vocational Education and Training Officer",
-        ManagementTypeID: 6,
-        required: true
-    },
-    {
-        key: "admission",
-        label: "Admission Coordinator",
-        apiLabel: "AdmissionCoordinator",
-        button: "Add Admission Coordinator",
-        updateButton: "Update Admission Coordinator",
-        ManagementTypeID: 3,
-        required: true
-    },
-    {
-        key: "apprenticeship",
-        label: "Apprenticeship Coordinator",
-        apiLabel: "ApprenticeshipCoordinator",
-        button: "Add Apprenticeship Coordinator",
-        updateButton: "Update Apprenticeship Coordinator",
-        ManagementTypeID: 4,
-        required: true
-    },
-    {
-        key: "ExamController",
-        label: "Exam Controller",
-        apiLabel: "ApprenticeshipCoordinator",
-        button: "Add Exam Controller",
-        updateButton: "Update Exam Controller",
-        ManagementTypeID: 9,
-        required: true
-    },
-];
+
+
+
+// const DVETO_ROLE_CONFIG = [
+//     // {
+//     //     key: "authorizedRep",
+//     //     label: "Authorized Representative of DVETO",
+//     //     apiLabel: "DVETOOfficer",
+//     //     button: "Add Authorized Representative of DVETO",
+//     //     updateButton: "Update Authorized Representative of DVETO",
+//     //     ManagementTypeID: 5,
+//     //     required: true
+//     // },
+//     // {
+//     //     key: "dvetoOfficer",
+//     //     label: "District Vocational Education and Training Officer",
+//     //     apiLabel: "District Vocational Education and Training Officer",
+//     //     button: "Add District Vocational Education and Training Officer",
+//     //     updateButton: "Update District Vocational Education and Training Officer",
+//     //     ManagementTypeID: 6,
+//     //     required: true
+//     // },
+//     {
+//         key: "authorizedRep",
+//         label:
+//             userTypeID === 14
+//                 ? "Authorized Representative of DVETO"
+//                 : userTypeID === 21
+//                     ? "Authorized Representative of BTRI"
+//                     : "Authorized Representative",
+//         apiLabel: userTypeID === 14 ? "DVETOOfficer" : "BTRIOfficer",
+//         button:
+//             userTypeID === 14
+//                 ? "Add Authorized Representative of DVETO"
+//                 : "Add Authorized Representative of BTRI",
+//         updateButton:
+//             userTypeID === 14
+//                 ? "Update Authorized Representative of DVETO"
+//                 : "Update Authorized Representative of BTRI",
+//         ManagementTypeID: 5,
+//         required: true
+//     },
+//     {
+//         key: "dvetoOfficer",
+//         label:
+//             userTypeID === 14
+//                 ? "District Vocational Education and Training Officer"
+//                 : userTypeID === 21
+//                     ? "Private Partner"
+//                     : "Representative",
+//         apiLabel:
+//             userTypeID === 14
+//                 ? "District Vocational Education and Training Officer"
+//                 : "Private Partner",
+//         button:
+//             userTypeID === 14
+//                 ? "Add District Vocational Education and Training Officer"
+//                 : "Add Private Partner",
+//         updateButton:
+//             userTypeID === 14
+//                 ? "Update District Vocational Education and Training Officer"
+//                 : "Update Private Partner",
+//         ManagementTypeID: 6,
+//         required: true
+//     },
+//     {
+//         key: "admission",
+//         label: "Admission Coordinator",
+//         apiLabel: "AdmissionCoordinator",
+//         button: "Add Admission Coordinator",
+//         updateButton: "Update Admission Coordinator",
+//         ManagementTypeID: 3,
+//         required: true
+//     },
+//     {
+//         key: "apprenticeship",
+//         label: "Apprenticeship Coordinator",
+//         apiLabel: "ApprenticeshipCoordinator",
+//         button: "Add Apprenticeship Coordinator",
+//         updateButton: "Update Apprenticeship Coordinator",
+//         ManagementTypeID: 4,
+//         required: true
+//     },
+//     {
+//         key: "ExamController",
+//         label: "Exam Controller",
+//         apiLabel: "ApprenticeshipCoordinator",
+//         button: "Add Exam Controller",
+//         updateButton: "Update Exam Controller",
+//         ManagementTypeID: 9,
+//         required: true
+//     },
+// ];
+
+
+const getDVETO_ROLE_CONFIG = (userTypeID) => {
+    const isDVETO = Number(userTypeID) === 14;
+    const isBTRI = Number(userTypeID) === 21;
+
+    return [
+        {
+            key: "authorizedRep",
+            label: isDVETO
+                ? "Authorized Representative of DVETO"
+                : isBTRI
+                    ? "Authorized Representative of BTRI"
+                    : "Authorized Representative",
+            apiLabel: isDVETO ? "DVETOOfficer" : "BTRIOfficer",
+            button: isDVETO
+                ? "Add Authorized Representative of DVETO"
+                : "Add Authorized Representative of BTRI",
+            updateButton: isDVETO
+                ? "Update Authorized Representative of DVETO"
+                : "Update Authorized Representative of BTRI",
+            ManagementTypeID: 5,
+            required: true
+        },
+        {
+            key: "dvetoOfficer",
+            label: isDVETO
+                ? "District Vocational Education and Training Officer"
+                : isBTRI
+                    ? "BTRI Part Time Principal"
+                    : "Representative",
+            apiLabel: isDVETO
+                ? "District Vocational Education and Training Officer"
+                : "BTRI Part Time Principal",
+            button: isDVETO
+                ? "Add District Vocational Education and Training Officer"
+                : "Add BTRI Part Time Principal",
+            updateButton: isDVETO
+                ? "Update District Vocational Education and Training Officer"
+                : "Update BTRI Part Time Principal",
+            ManagementTypeID: 6,
+            required: true
+        },
+        {
+            key: "admission",
+            label: "Admission Coordinator",
+            apiLabel: "AdmissionCoordinator",
+            button: "Add Admission Coordinator",
+            updateButton: "Update Admission Coordinator",
+            ManagementTypeID: 3,
+            required: true
+        },
+        {
+            key: "apprenticeship",
+            label: "Apprenticeship Coordinator",
+            apiLabel: "ApprenticeshipCoordinator",
+            button: "Add Apprenticeship Coordinator",
+            updateButton: "Update Apprenticeship Coordinator",
+            ManagementTypeID: 4,
+            required: true
+        },
+        {
+            key: "ExamController",
+            label: "Exam Controller",
+            apiLabel: "ApprenticeshipCoordinator",
+            button: "Add Exam Controller",
+            updateButton: "Update Exam Controller",
+            ManagementTypeID: 9,
+            required: true
+        }
+    ];
+};
+
 
 const EMPTY_ROW = {
     ProfileID: "",
@@ -88,10 +207,16 @@ const DVETOOfficerManagement = () => {
     const [popupKey, setPopupKey] = useState(0);
     const [errors, setErrors] = useState({});
 
+    const userTypeID = Number(userInfo?.UserTypeID);
+
+    const DVETO_ROLE_CONFIG = getDVETO_ROLE_CONFIG(userTypeID);
+
     useEffect(() => {
         fetchDVETOOfficerData();
         
     }, [refresh]);
+
+    
 
     const fetchDVETOOfficerData = async () => {
         setLoading(true);

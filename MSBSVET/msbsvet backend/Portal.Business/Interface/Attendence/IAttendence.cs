@@ -14,12 +14,12 @@ namespace Portal.Business.Interface.Attendance
         Task<ServiceResult<object>> PunchOut(long userId, PunchOutRequest request, string ipAddress);
 
         // Attendance Management
-        ServiceResult<object> GetTodayAttendance(long userId);
-        object GetAttendanceCalendar(long userId, int? year, int? month);
+        ServiceResult<object> GetTodayAttendance(long userId, long collegeId, long? courseId);
+        object GetAttendanceCalendar(long userId, long collegeId, long? courseId, int? year, int? month);
         object GetWeeklyStatistics(long userId);
         object GetAttendanceHistory(long userId, DateTime? startDate, DateTime? endDate);
-        ServiceResult<object> GetMonthlyStatistics(long userId, int? year, int? month);
-        object GetUserInstituteLocation(long userId);
+        ServiceResult<object> GetMonthlyStatistics(long userId, long collegeId, long? courseId, int? year, int? month);
+        ServiceResult<object> GetUserInstituteLocation(long userId, long collegId);
 
         // Face Recognition
         object GetFaceEnrollmentStatus(long userId);
@@ -30,7 +30,8 @@ namespace Portal.Business.Interface.Attendance
         // User Management
         object GetUserProfile(long userId, int userTypeId);
 
-        ServiceResult<object> Dashboard(long userId, int userTypeId);
+        ServiceResult<object> Dashboard(long userId, long? collegeId = null, long? courseId = null);
+        ServiceResult<object> GetUserInstitutes(long userId);
         string UpdateProfilePhoto(long userId, string photoUrl);
 
 
@@ -42,6 +43,11 @@ namespace Portal.Business.Interface.Attendance
         Task<ServiceResult<object>> ProcessRegularization(List<long> requestId, int action, string approveBy, string approvalRemark = "");
         Task<ServiceResult<object>> GetUserRegularization(long userId, int? approvalStatus);
         Task<ServiceResult<object>> GetInstituteRegularization(string collegeLoginId, long userTypeId, int? approvalStatus);
+
+        Task<ServiceResult<object>> GetHolidaysForInstitute(string collegeLoginId, int? year = null);
+        Task<ServiceResult<object>> SaveCollegeHoliday(string collegeLoginId, SaveCollegeHolidayRequest request);
+        Task<ServiceResult<object>> RemoveCollegeHoliday(string collegeLoginId, RemoveCollegeHolidayRequest request);
+        Task<ServiceResult<object>> SaveCollegeWeekOffException(string collegeLoginId, SaveCollegeWeekOffExceptionRequest request);
 
 
         Task<ServiceResult<object>> GetInstituteSummaryByDate(string InstituteCode, long userTypeId, long courseId, long batchId,DateTime? attendanceDate);

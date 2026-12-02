@@ -79,6 +79,7 @@ const ApprovalPendingCandidateListPage = () => {
         batchId,
         batchType,
         batchName,
+        batchTypeId,
         setSummary: setFilterSummary,
         setErrorMessage
     }) => {
@@ -115,6 +116,7 @@ const ApprovalPendingCandidateListPage = () => {
                 CollegeID: Number(collegeId) || 1,
                 AdmissionYearID: Number(admissionYearId),
                 BatchID: Number(batchId) || 0,
+                BatchTypeID: Number(batchTypeId) || 0,
                 Flag: "AP",
                 RegionID: Number(regionId) || 0,
             };
@@ -122,11 +124,8 @@ const ApprovalPendingCandidateListPage = () => {
             const response = await agent.get(ApprovedPendingCandidateList, {
                 params: searchParameters,
             });
-
-
             const responseData = response.data?.Data || response.data;
-
-
+          
             if (!responseData) {
                 setErrorMessage("No data received from server");
                 return;
@@ -646,7 +645,7 @@ const ApprovalPendingCandidateListPage = () => {
                                             tableId="approved-candidates-table"
                                             maxHeight="500px"
                                             stickyHeader={true}
-                                            emptyStateMessage="No approved candidates found"
+                                            emptyStateMessage="No approval pending candidates found"
                                             emptyStateSubMessage="Try adjusting your search criteria"
                                             showSearch={true}
                                             showExport={true}

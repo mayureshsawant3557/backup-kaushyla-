@@ -104,7 +104,7 @@ const CourseSearch = () => {
     const top = window.screenY + (window.outerHeight - popupHeight) / 2;
 
     window.open(
-      `${window.location.origin}/react/CourseSummary?P1=${courseId}`,
+      `${window.location.origin}/CourseSummary?P1=${courseId}`,
       "CourseSummary",
       `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`,
     );
@@ -282,9 +282,9 @@ const CourseSearch = () => {
       const response = await agent.get(
         `${BASE_API_URL}/Base/GetMasterTableList?TableName=Master_Sector&DataValueField=Sector&DataTextField=SectorID&HasSelect=true`,
       );
-
+      
       const formattedData = (response.data?.Data ?? [])
-        .filter((sector) => sector.Value !== "Select" && sector.Text !== "-1")
+        .filter((sector) => sector.Value !== "-1" && sector.Text !== "Select")
         .map((sector) => ({
           value: sector.Text,
           label: sector.Value,

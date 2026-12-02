@@ -425,13 +425,16 @@ namespace Portal.Server.Controllers.Institute
             }
         }
 
+        [AllowAnonymous]
         [HttpGet("SearchSuccessStories")]
         public IActionResult SearchSuccessStories(
             [FromQuery] int? districtId = null,
             [FromQuery] int? sectorId = null,
             [FromQuery] long? instituteId = null,
             [FromQuery] long? courseId = null,
-            [FromQuery] short? publishStatus = null)
+            [FromQuery] short? publishStatus = null,
+            [FromQuery] int? CategoriesID = null
+            )
         {
             try
             {
@@ -440,7 +443,8 @@ namespace Portal.Server.Controllers.Institute
                     sectorId ?? 0,
                     instituteId ?? 0,
                     courseId ?? 0,
-                    publishStatus ?? 0);
+                    publishStatus ?? 0,
+                    CategoriesID ?? -1);
 
                 return Ok(new
                 {
@@ -1282,7 +1286,7 @@ namespace Portal.Server.Controllers.Institute
         //}
 
 
-        [HttpDelete]
+        [HttpPost]
         [Route("DeleteProposedCourseUnitDetails")]
         public ActionResult<ApiResponse<string>> DeleteProposedCourseUnitDetails(
             [FromBody] ProposedCourseUnitDetailsEntity entity)
@@ -2530,7 +2534,7 @@ namespace Portal.Server.Controllers.Institute
         [FromQuery] int? stateId = null,
         [FromQuery] int? districtId = null,
         [FromQuery] int? talukaId = null,
-         [FromQuery] string Status = null, [FromQuery] int? RegionID = null)
+         [FromQuery] string Status = null, [FromQuery] int? RegionID = null, [FromQuery] int? UserTypeID = null)
         {
             try
             {
@@ -2539,6 +2543,7 @@ namespace Portal.Server.Controllers.Institute
                 if (districtId == 0) districtId = null;
                 if (talukaId == 0) talukaId = null;
                 if (RegionID == 0) RegionID = null;
+                if (UserTypeID == 0) UserTypeID = null;
 
                 var result = _IInstituteBase.GetRequirementInstitutionFundingDetails(
                     financialYear,
@@ -2546,7 +2551,8 @@ namespace Portal.Server.Controllers.Institute
                     districtId,
                     talukaId,
                     Status,
-                    RegionID
+                    RegionID    ,
+                    UserTypeID
 
                 );
 
@@ -3591,7 +3597,7 @@ namespace Portal.Server.Controllers.Institute
 
 
 
-        [HttpDelete]
+        [HttpPost]
         [Route("DeleteShortTermProposedCourseUnitDetails")]
         public ActionResult<ApiResponse<string>> DeleteShortTermProposedCourseUnitDetails(
     [FromBody] ProposedCourseUnitDetailsEntity entity)
@@ -4769,6 +4775,41 @@ public ActionResult<ApiResponse<string>> SaveCourseTrainingFee(
 
 
 
+        // Inspection report 
+
+        [HttpGet]
+        [Route("GetRejectedPageChangeTracking")]
+        public ActionResult<ApiResponse<object>> GetRejectedPageChangeTracking(
+    [FromQuery] long? InstituteID = null)
+        {
+            try
+            {
+                var result = _IInstituteBase.GetRejectedPageChangeTracking(InstituteID);
+
+                if (result == null || result.Rows.Count == 0)
+                {
+                    return NotFound(ApiResponse<object>.ErrorResponse(
+                        "No rejected page data found.", 404));
+                }
+
+                var serializableData = BaseWorker.ConvertDataTableToList(result);
+
+                return Ok(ApiResponse<object>.SuccessResponse(
+                    serializableData,
+                    "Rejected page change tracking retrieved successfully.",
+                    200));
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "GetRejectedPageChangeTracking");
+
+                return StatusCode(
+                    StatusCodes.Status500InternalServerError,
+                    ApiResponse<object>.ErrorResponse(
+                        $"An error occurred: {ex.Message}", 500));
+            }
+        }
+
 
         [HttpGet("GetApprovalOrdersByYear/{year}")]
         public IActionResult GetApprovalOrdersByYear(int year)
@@ -5220,7 +5261,70 @@ public ActionResult<ApiResponse<string>> SaveCourseTrainingFee(
                 return StatusCode(500, new { Status = "Error", Message = $"An error occurred: {ex.Message}" });
             }
         }
+
+
+        [HttpGet("CheckSuccessStoryDuplicateCategory")]
+        public IActionResult CheckSuccessStoryDuplicateCategory(
+            [FromQuery] string candidateProfileID,
+            [FromQuery] int categoriesID,
+            [FromQuery] long id = 0)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(candidateProfileID) || categoriesID <= 0)
+                {
+                    return BadRequest(new
+                    {
+                        Status = "Error",
+                        StatusCode = 400,
+                        Message = "Candidate Profile ID and Category ID are required."
+                    });
+                }
+
+                DataTable result = _IInstituteBase.CheckSuccessStoryDuplicateCategory(
+                    candidateProfileID,
+                    categoriesID,
+                    id
+                );
+
+                if (result == null || result.Rows.Count == 0)
+                {
+                    return NotFound(new
+                    {
+                        Status = "Error",
+                        StatusCode = 404,
+                        Message = "Duplicate check result not found."
+                    });
+                }
+
+                return Ok(new
+                {
+                    Status = "Success",
+                    StatusCode = 200,
+                    Message = "Duplicate category check completed successfully.",
+                    Data = result
+                });
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(
+                    ex.Message,
+                    "CheckSuccessStoryDuplicateCategory"
+                );
+
+                return StatusCode(500, new
+                {
+                    Status = "Error",
+                    StatusCode = 500,
+                    Message = "An error occurred while checking duplicate category.",
+                    Error = ex.Message
+                });
+            }
+        }
+
     }
+
+
 
 }
 

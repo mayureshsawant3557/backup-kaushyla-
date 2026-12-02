@@ -35,9 +35,9 @@ function CheckApplicationRouter() {
 function AdmissionRoutes({ userLoginId, userType }) {
   return (
     <>
-      {userType?.toLowerCase() === "institute" && (
+      {/* {userType?.toLowerCase() === "institute" && (
         <MandatoryTaskPopup userLoginId={userLoginId} userTypeId={userType} />
-      )}
+      )} */}
       <Routes>
         <Route
           path="CandidateListPendingForApproval"

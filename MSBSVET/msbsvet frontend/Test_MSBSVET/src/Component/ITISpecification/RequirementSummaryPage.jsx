@@ -42,14 +42,23 @@ const initialFormData = {
   StateID: FIXED_STATE_ID,
   RegionID: "",
   DistrictID: "",
-  TalukaID: "",
+    TalukaID: "",
+    ManagementTypeID: "",
   ReportStatus: "Submitted",
 };
 
 const RequirementSummaryPage = () => {
   const { color } = useContext(ThemeContext);
   const { userInfo } = useAuth();
-  const loginID = userInfo?.UserLoginID;
+    const loginID =
+        userInfo?.UserLoginID ||
+        localStorage.getItem("UserLoginID");
+
+    const userTypeID = Number(
+        userInfo?.UserTypeID 
+        
+        
+    );
 
   // ─── State with Pagination ───────────────────────────────────────────────
   const [resetKey, setResetKey] = useState(0);
@@ -76,7 +85,49 @@ const RequirementSummaryPage = () => {
   }, [formData]);
 
   const fyReadyRef = useRef(null);
-  const locationReadyRef = useRef(null);
+    const locationReadyRef = useRef(null);
+
+    const managementOptionsByUserType = {
+        10: [
+            { value: "-1", label: "All Management" },
+            { value: "61", label: "Institute" },
+            { value: "14", label: "DVETO" },
+            { value: "21", label: "BTRI" },
+            { value: "13", label: "Regional" },
+        ],
+        111: [
+            { value: "-1", label: "All Management" },
+            { value: "61", label: "Institute" },
+            { value: "14", label: "DVETO" },
+            { value: "21", label: "BTRI" },
+            { value: "13", label: "Regional" },
+        ],
+        112: [
+            { value: "-1", label: "All Management" },
+            { value: "61", label: "Institute" },
+            { value: "14", label: "DVETO" },
+            { value: "21", label: "BTRI" },
+            { value: "13", label: "Regional" },
+        ],
+        14: [
+            { value: "64", label: "Institute" },
+            { value: "14", label: "DVETO" },
+        ],
+        13: [
+            { value: "61", label: "Institute" },
+            { value: "13", label: "Regional" },
+        ],
+        21: [
+            { value: "21", label: "BTRI" },
+        ],
+    };
+
+    const managementOptions =
+        managementOptionsByUserType[userTypeID] || [];
+
+    const showManagementFilter = managementOptions.length > 0;
+
+    const [managementTypeID, setManagementTypeID] = useState("-1");
 
   // ─── On mount ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -87,7 +138,7 @@ const RequirementSummaryPage = () => {
   const initializePage = async () => {
     await fetchFinancialYears();
   };
-
+    
   // ─── Fetch Financial Years (optimized) ────────────────────────────────────
   const fetchFinancialYears = async () => {
     setLoading((prev) => ({ ...prev, financialYears: true }));
@@ -127,7 +178,8 @@ const RequirementSummaryPage = () => {
               stateId: FIXED_STATE_ID,
               districtId: loc.DistrictID || "",
               talukaId: loc.TalukaID || "",
-              regionID: loc.RegionID || "",
+                regionID: loc.RegionID || "",
+                managementTypeID: managementTypeID || "-1",
             });
           }
           return current;
@@ -148,7 +200,10 @@ const RequirementSummaryPage = () => {
   // ─── Location Ready Handler (optimized with useCallback) ──────────────────
   const handleLocationReady = useCallback(
     async ({ RegionID, DistrictID, TalukaID }) => {
-      locationReadyRef.current = { RegionID, DistrictID, TalukaID };
+          locationReadyRef.current = {
+              RegionID, DistrictID, TalukaID,
+              ManagementTypeID: formDataRef.current.ManagementTypeID,
+          };
       const fy = fyReadyRef.current;
       if (!fy) return;
 
@@ -159,7 +214,8 @@ const RequirementSummaryPage = () => {
         stateId: FIXED_STATE_ID,
         districtId: DistrictID || "",
         talukaId: TalukaID || "",
-        regionID: RegionID || "",
+          regionID: RegionID || "",
+          UserTypeID: formDataRef.current.ManagementTypeID,
       });
     },
     [],
@@ -173,7 +229,8 @@ const RequirementSummaryPage = () => {
     stateId,
     districtId,
     talukaId,
-    regionID,
+      regionID,
+      managementTypeID
   }) => {
     if (!financialYear || !financialYearId) {
       Swal.fire({
@@ -196,6 +253,7 @@ const RequirementSummaryPage = () => {
         talukaId: talukaId || 0,
         Status: reportStatus || "Submitted",
         regionID: regionID || 0,
+        UserTypeID: managementTypeID || "",
       };
 
       const fundParams = {
@@ -359,7 +417,8 @@ const RequirementSummaryPage = () => {
       stateId: fd.StateID,
       districtId: fd.DistrictID,
       talukaId: fd.TalukaID,
-      regionID: fd.RegionID,
+        regionID: fd.RegionID,
+        managementTypeID: fd.ManagementTypeID
     });
   }, []);
 
@@ -807,32 +866,40 @@ const RequirementSummaryPage = () => {
     {
       key: "DistrictFund",
       header: "District Fund",
-      headerClassName: "text-center bg-pink-200 text-pink-900 font-bold",
+      headerClassName: "text-center !bg-pink-200 !text-pink-900 font-bold",
       className: "text-center",
       width: "110px",
     },
     {
       key: "PPP",
       header: "PPP Fund",
-      headerClassName: "text-center bg-yellow-200 text-yellow-900 font-bold",
+      headerClassName: "text-center !bg-yellow-200 !text-yellow-900 font-bold",
       className: "text-center",
       width: "90px",
     },
     {
       key: "StateFund",
       header: "State Fund",
-      headerClassName: "text-center bg-green-200 text-green-900 font-bold",
+      headerClassName: "text-center !bg-green-200 !text-green-900 font-bold",
       className: "text-center",
       width: "110px",
     },
     {
       key: "Total",
       header: "Total",
-      headerClassName: "text-center bg-purple-100 text-purple-900 font-bold",
+      headerClassName: "text-center !bg-purple-100 !text-purple-900 font-bold",
       className: "text-center font-semibold",
       width: "100px",
     },
-  ];
+    ];
+    const handleManagementChange = useCallback((selectedValue) => {
+        setFormData((prev) => ({
+            ...prev,
+            ManagementTypeID: selectedValue,
+        }));
+
+        setCurrentPage(1);
+    }, []);
 
   // ─── Render ───────────────────────────────────────────────────────────────
   return (
@@ -886,7 +953,18 @@ const RequirementSummaryPage = () => {
               onReady={handleLocationReady}
               layoutClass="grid grid-cols-3 gap-4"
             />
-          </div>
+                  </div>
+                  {showManagementFilter && (
+                      <DropdownComponent
+                          label="Management Type"
+                          name="ManagementTypeID"
+                          options={managementOptions}
+                          value={formData.ManagementTypeID?.toString() ?? "-1"}
+                          onChange={handleManagementChange}
+                          loading={false}
+                          disabled={false}
+                      />
+                  )}
         </div>
 
         <div className="flex justify-center gap-4 mt-6">
@@ -941,26 +1019,114 @@ const RequirementSummaryPage = () => {
       {/* Summary Cards - FIXED: Proper JSX conditional */}
       {requirements.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-          {/* Total Institutes */}
-          <div className="bg-green-50 border-l-4 border-green-500 rounded-lg shadow-md p-4 hover:shadow-lg transition-all h-full">
-            <h3 className="font-bold text-green-800 text-xl mb-4">
-              Total Summary
-            </h3>
+          
+                 
+                  <div className="bg-green-50 border-l-4 border-green-500 rounded-lg shadow-md p-3 hover:shadow-lg transition-all h-full">
+                      <h3 className="font-bold text-green-800 text-lg mb-3">
+                          Total Summary
+                      </h3>
 
-            <div className="mb-4">
-              <p className="text-gray-600 text-sm">Total Institutes</p>
-              <p className="text-3xl font-bold text-green-800">
-                {summary.TotalInstitutes}
-              </p>
-            </div>
+                      <div className="grid grid-cols-2 gap-3">
 
-            <div>
-              <p className="text-gray-600 text-sm">Total Requirements</p>
-              <p className="text-3xl font-bold text-blue-800">
-                {summary.TotalRequirements}
-              </p>
-            </div>
-          </div>
+                          {/* Always Show */}
+                          <div>
+                              <p className="text-gray-600 text-xs">Total Requirements</p>
+                              <p className="text-2xl font-bold text-blue-800">
+                                  {summary.TotalRequirements ?? 0}
+                              </p>
+                          </div>
+
+                          {/* UserTypeID: 10, 111, 112 */}
+                          {[10, 111, 112].includes(userTypeID) && (
+                              <>
+                                  <div>
+                                      <p className="text-gray-600 text-xs">Total Institutes</p>
+                                      <p className="text-2xl font-bold text-green-800">
+                                          {summary.TotalInstitutes ?? 0}
+                                      </p>
+                                  </div>
+
+                                  <div>
+                                      <p className="text-gray-600 text-xs">Total ROs</p>
+                                      <p className="text-xl font-bold text-green-800">
+                                          {summary.ROCount ?? 0}
+                                      </p>
+                                  </div>
+
+                                  <div>
+                                      <p className="text-gray-600 text-xs">Total DVETOs</p>
+                                      <p className="text-xl font-bold text-green-800">
+                                          {summary.DVETOCount ?? 0}
+                                      </p>
+                                  </div>
+
+                                  <div>
+                                      <p className="text-gray-600 text-xs">Total BTRIs</p>
+                                      <p className="text-xl font-bold text-green-800">
+                                          {summary.BTRICount ?? 0}
+                                      </p>
+                                  </div>
+
+                                  <div>
+                                      <p className="text-gray-600 text-xs">Total Offices</p>
+                                      <p className="text-xl font-bold text-green-800">
+                                          {summary.TotalOffices ?? 0}
+                                      </p>
+                                  </div>
+                              </>
+                          )}
+
+                          {/* UserTypeID: 14 — Institute and DVETO */}
+                          {userTypeID === 14 && (
+                              <>
+                                  <div>
+                                      <p className="text-gray-600 text-xs">Total Institutes</p>
+                                      <p className="text-2xl font-bold text-green-800">
+                                          {summary.TotalInstitutes ?? 0}
+                                      </p>
+                                  </div>
+
+                                  <div>
+                                      <p className="text-gray-600 text-xs">Total DVETOs</p>
+                                      <p className="text-xl font-bold text-green-800">
+                                          {summary.DVETOCount ?? 0}
+                                      </p>
+                                  </div>
+                              </>
+                          )}
+
+                          {/* UserTypeID: 13 — Institute and RO */}
+                          {userTypeID === 13 && (
+                              <>
+                                  <div>
+                                      <p className="text-gray-600 text-xs">Total Institutes</p>
+                                      <p className="text-2xl font-bold text-green-800">
+                                          {summary.TotalInstitutes ?? 0}
+                                      </p>
+                                  </div>
+
+                                  <div>
+                                      <p className="text-gray-600 text-xs">Total ROs</p>
+                                      <p className="text-xl font-bold text-green-800">
+                                          {summary.ROCount ?? 0}
+                                      </p>
+                                  </div>
+                              </>
+                          )}
+
+                          {/* UserTypeID: 21 — BTRI only */}
+                          {userTypeID === 21 && (
+                              <div>
+                                  <p className="text-gray-600 text-xs">Total BTRIs</p>
+                                  <p className="text-xl font-bold text-green-800">
+                                      {summary.BTRICount ?? 0}
+                                  </p>
+                              </div>
+                          )}
+
+                      </div>
+                  </div>
+                  
 
           {/* District Fund */}
           <div className="bg-pink-50 border-l-4 border-pink-500 rounded-lg shadow-md p-4 hover:shadow-lg transition-all h-full">
@@ -1149,7 +1315,7 @@ const RequirementSummaryPage = () => {
         </fieldset>
       )}
 
-      {/* No Data Message - FIXED: Proper JSX conditional */}
+      {/* No Data Message - FIXED: Proper JSX conditional 
       {hasSearched && !loading.data && requirements.length === 0 && (
         <div className="bg-yellow-50 border-l-4 border-yellow-400 p-6 rounded-lg shadow-md">
           <div className="flex items-center">
@@ -1176,7 +1342,7 @@ const RequirementSummaryPage = () => {
             </div>
           </div>
         </div>
-      )}
+      )} */}
     </div>
   );
 };

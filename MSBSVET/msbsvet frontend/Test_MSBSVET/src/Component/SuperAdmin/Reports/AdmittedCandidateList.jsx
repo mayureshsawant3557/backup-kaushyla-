@@ -103,6 +103,7 @@ const AdmittedCandidateListPage = () => {
         districtName,
         batchId,
         batchType,
+        batchTypeId,
         setSummary: setFilterSummary,
         setErrorMessage
     }) => {
@@ -139,6 +140,7 @@ const AdmittedCandidateListPage = () => {
                 CollegeID: Number(collegeId) || 1,
                 AdmissionYearID: Number(admissionYearId),
                 BatchID: Number(batchId) || 0,
+                BatchTypeID: Number(batchTypeId) || 0,
                 Flag: "A",
                 RegionID: Number(regionId) || 0,
             };

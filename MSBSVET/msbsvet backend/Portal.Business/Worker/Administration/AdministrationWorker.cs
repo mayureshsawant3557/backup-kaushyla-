@@ -342,5 +342,43 @@ namespace Portal.Business.Worker.Administration
             return retVal;
         }
 
+        public string UpdatePageActivityAccessDates(Int32 UserID, DateTime? StartDate, DateTime? EndDate, string PageCode, string PageName)
+        {
+            string retVal = "";
+            try
+            {
+                retVal = objData.UpdatePageActivityAccessDates( UserID,  StartDate,  EndDate,  PageCode,  PageName);
+                if (retVal.ToUpper() == "N")
+                {
+                    retVal = "Data has not been saved. Please try again.";
+                }
+                else if (retVal.ToUpper() == "Y")
+                {
+                    retVal = "DATA SAVED SUCCESSFULLY.";
+                }
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "SaveExamFees");
+                retVal = ex.Message;
+            }
+            return retVal;
+        }
+
+        public DataTable GetEligibleUser(int PageID)
+        {
+            DataTable dt = new DataTable();
+            try
+            {
+                dt = objData.GetEligibleUser(PageID);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "GetEligibleUser");
+                throw ex;
+            }
+            return dt;
+        }
+
     }
 }

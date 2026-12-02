@@ -1021,9 +1021,9 @@ body {
     // Determine the route based on user type
     let route;
     if (userInfo?.UserTypeID === 91) {
-      route = `/React/Candidate_PrintApplicationForm?candidateID=${candidateID}&userLoginID=${profileID}`;
+      route = `/Candidate_PrintApplicationForm?candidateID=${candidateID}&userLoginID=${profileID}`;
     } else if (userInfo?.UserTypeID === 95) {
-      route = `/React/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${profileID}`;
+      route = `/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${profileID}`;
     } else {
       Swal.fire("Error", "Unsupported user type", "error");
       return;

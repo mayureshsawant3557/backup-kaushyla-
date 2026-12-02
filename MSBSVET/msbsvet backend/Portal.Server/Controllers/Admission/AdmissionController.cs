@@ -143,12 +143,12 @@ namespace Portal.Server.Controllers.Admission
 
         [HttpGet("admission-summary")]
         public ActionResult<AdmissionSummaryEntity> GetAdmissionSummary(long candidateID, long applicationID, long courseID,
-            long collegeID, short roundID, string userLoginID, string reportingStatus, string flag)
+            long collegeID, short roundID, string userLoginID, string reportingStatus, string flag, string createdByIPAddress)
         {
             try
             {
                 var result = _admissionService.GetAdmissionSummary(candidateID, applicationID, courseID,
-                    collegeID, roundID, userLoginID, reportingStatus, flag);
+                    collegeID, roundID, userLoginID, reportingStatus, flag, createdByIPAddress);
                 return Ok(result);
             }
             catch (Exception ex)
@@ -693,6 +693,39 @@ namespace Portal.Server.Controllers.Admission
                 return StatusCode(500, new { message = "An error occurred while transferring batch.", error = ex.Message });
             }
         }
+
+        [HttpPost("InstituteCreateAdmissionBatches")]
+        public ActionResult<string> InstituteCreateAdmissionBatches([FromBody] InstituteCreateAdmissionBatchesRequest request )           
+        {
+            try
+            {
+                var result = _admissionService.InstituteCreateAdmissionBatches(
+                    request.CollegeID,
+                    request.CreatedByIPAddress
+
+
+                );
+                return Ok(new { message = result });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "An error occurred while creating admission batches.", error = ex.Message });
+            }
+        }
+
+        [HttpGet("is-admission-approval-date-over")]
+        public ActionResult<bool> IsLastDateOfAdmissionApprovalOver(int userTypeID)
+        {
+            try
+            {
+                var result = _admissionService.IsLastDateOfAdmissionApprovalOver(userTypeID);
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "An error occurred while checking admission approval date.", error = ex.Message });
+            }
+        }
     }
 
     // Request Models
@@ -802,4 +835,11 @@ namespace Portal.Server.Controllers.Admission
         public string IPAddress { get; set; }
         public string XmlDoc { get; set; }
     }
+
+    public class InstituteCreateAdmissionBatchesRequest
+    {
+        public long CollegeID { get; set; }
+        public string CreatedByIPAddress { get; set; } = string.Empty;
+    }
+
 }

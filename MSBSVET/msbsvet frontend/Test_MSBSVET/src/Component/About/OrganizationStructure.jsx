@@ -4,7 +4,7 @@ import { FaSitemap, FaPrint, FaArrowUp } from 'react-icons/fa';
 import { ThemeContext } from "../Context/ThemeContext";
 import OrgStructureA from '../../assets/OranisationStructureA.jpg';
 import OrgStructureB from '../../assets/OranisationStructureB.jpg';
-import OrgStructureC from '../../assets/OranisationStructureC.jpg'; 
+import OrgStructureC from '../../assets/OranisationStructureC.jpg';
 
 const OrganizationStructure = () => {
     const { t } = useTranslation();
@@ -57,6 +57,32 @@ const OrganizationStructure = () => {
 
     return (
         <div className="relative w-full p-6 print:static" id="print-area">
+            <style>
+                {`
+                @media print {
+                    body * {
+                        visibility: hidden;
+                    }
+
+                    #print-area,
+                    #print-area * {
+                        visibility: visible;
+                    }
+
+                    #print-area {
+                        position: absolute;
+                        left: 0;
+                        top: 0;
+                        width: 100%;
+                    }
+
+                    button,
+                    .print\\:hidden {
+                        display: none !important;
+                    }
+                }
+            `}
+            </style>
             <div className="flex justify-end mb-2 print:hidden">
                 <button
                     type="button"

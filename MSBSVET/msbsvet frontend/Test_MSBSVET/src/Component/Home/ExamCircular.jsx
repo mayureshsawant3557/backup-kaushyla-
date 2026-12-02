@@ -2,16 +2,18 @@ import React, { useContext } from 'react';
 import { FaBullhorn } from 'react-icons/fa';
 import { ThemeContext } from "../Context/ThemeContext";
 import ComingSoonImage from '../../assets/ComingSoon.jpg';
+import { useTranslation } from 'react-i18next';
 
 const ExamCircular = () => {
     const { color } = useContext(ThemeContext);
+    const { t } = useTranslation();
 
     return (
         <div className="w-full p-6">
             <fieldset className="rounded-lg border border-gray-300 bg-white p-4 shadow-lg">
                 <legend className={`flex ${color} items-center text-lg font-semibold text-white border-2 border-gray-300 p-2 rounded-md`}>
                     <FaBullhorn className="mr-2 text-white" />
-                    Exam Circular
+                    {t('examCircular.title')}
                 </legend>
 
                 <div className="p-3">

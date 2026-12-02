@@ -39,6 +39,8 @@ namespace Portal.Entities.Institute
         public string SelectionYear { get; set; }
         public string DocumentPath { get; set; }
         public string IsProfile { get; set; }
+        public int?  CategoriesID { get; set; }
+        public string NotPublishedReason { get; set; }
 
     }
 }

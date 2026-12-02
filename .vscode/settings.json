@@ -1,0 +1,54 @@
+{
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/node_modules/**": true,
+    "**/venv/**": true,
+    "**/.venv/**": true,
+    "**/__pycache__/**": true,
+    "**/.pytest_cache/**": true,
+    "**/bin/**": true,
+    "**/obj/**": true,
+    "**/dist/**": true,
+    "**/chroma_db/**": true,
+    "**/pdfs/**": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/venv": true,
+    "**/.venv": true,
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "**/bin": true,
+    "**/obj": true,
+    "**/dist": true,
+    "**/chroma_db": true,
+    "**/pdfs": true
+  },
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.pytest_cache": true
+  },
+  "python.analysis.diagnosticMode": "openFilesOnly",
+  "python.analysis.autoImportCompletions": false,
+  "python.analysis.exclude": [
+    "**/venv/**",
+    "**/.venv/**",
+    "**/node_modules/**",
+    "**/MSBSVET/**",
+    "**/chroma_db/**",
+    "**/pdfs/**"
+  ],
+  "python.pyrefly.diagnosticMode": "openFilesOnly",
+  "python.pyrefly.syncNotebooks": false,
+  "pyrefly.configPath": "${workspaceFolder}/pyrefly.toml",
+  "pyrefly.lspArguments": [
+    "lsp",
+    "-j",
+    "2"
+  ],
+  "typescript.tsserver.maxTsServerMemory": 1024,
+  "typescript.disableAutomaticTypeAcquisition": true,
+  "editor.smoothScrolling": false,
+  "workbench.reduceMotion": "on"
+}

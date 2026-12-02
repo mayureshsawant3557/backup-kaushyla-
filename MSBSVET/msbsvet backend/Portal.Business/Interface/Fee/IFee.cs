@@ -33,5 +33,15 @@ namespace Portal.Business.Interface.Fee
 
         Task CheckFailedTransactions(long candidateId);
 
+        SettlementResponse  GetAllSettlements(long? from, long? to, int count, int skip);
+
+        SettlementReconResponse GetSettlementRecon(
+    int year,
+    int month,
+    int? day,
+    int count,
+    int skip
+);
+
     }
 }

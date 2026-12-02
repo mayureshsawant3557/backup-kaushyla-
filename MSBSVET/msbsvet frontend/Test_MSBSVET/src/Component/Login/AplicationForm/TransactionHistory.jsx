@@ -151,7 +151,7 @@ const TransactionDetailsPage = ({ transactionID, fromSignedVerification = false 
         if (!transactionId) {
             return;
         }
-         window.location.href=`/React/VerificationReceipt?TransactionID=${transactionID}`;
+         window.location.href=`/VerificationReceipt?TransactionID=${transactionID}`;
         
     };
 

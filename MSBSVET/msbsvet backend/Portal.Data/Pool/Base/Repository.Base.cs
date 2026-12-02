@@ -1,8 +1,10 @@
-﻿using Newtonsoft.Json;
+﻿using Microsoft.Extensions.Caching.Memory;
+using Newtonsoft.Json;
 using Portal.Data.Source;
 using Portal.Entities;
 using Portal.Entities.Base;
 using Portal.Entities.Institute;
+using Portal.Entity;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -22,9 +24,13 @@ namespace Portal.Data
     public partial class Repository
     {
         protected readonly DatabaseAccess _dbAccess;
-        public Repository(DatabaseAccess dbAccess) // ✅ Inject dependency via constructor
+        protected readonly IMemoryCache _memoryCache;
+        public Repository(DatabaseAccess dbAccess, IMemoryCache memoryCache)
         {
             _dbAccess = dbAccess ?? throw new ArgumentNullException(nameof(dbAccess));
+
+            _memoryCache = memoryCache
+                ?? throw new ArgumentNullException(nameof(memoryCache));
         }
         public DataTable GetMasterTableList(string TableName, string DataValueField, string DataTextField, string ParentField = "", string ParentFieldValue = "", string orderByText = "")
         {
@@ -129,7 +135,7 @@ namespace Portal.Data
             param.Add("@UserHostAddress", entity.BrowserInfo.UserHostAddress);
             param.Add("@UserLoginID", entity.UserLoginID);
             param.Add("@ErrorMessage", entity.ErrorMessage);
-         _dbAccess.ExecuteNonQuery("Log_SaveLog", param);
+            _dbAccess.ExecuteNonQuery("Log_SaveLog", param);
         }
         public Task<Int32> SaveMessageContent(MessagingEntity me)
         {
@@ -200,8 +206,8 @@ namespace Portal.Data
 
             param.Add("@Purpose", Purpose);
             param.Add("@MessageType", MessageType);
-            param.Add("@Param1", Param1);      
-            param.Add("@Param2", Param2);      
+            param.Add("@Param1", Param1);
+            param.Add("@Param2", Param2);
             param.Add("@Param3", Param3);
             param.Add("@Param4", Param4);
             param.Add("@Param5", Param5);
@@ -225,7 +231,7 @@ namespace Portal.Data
             var param = new Dictionary<string, object>();
             param.Add("@InstituteID", InstituteID);
             return _dbAccess.GetDataTable("Institute_CheckExistingInstituteSDIApplicationExists", param);
-        } 
+        }
 
 
         public Int16 GetCandidateStepID(Int64 CandidateID)
@@ -439,7 +445,7 @@ namespace Portal.Data
         {
             return _dbAccess.GetDataSet("Basic_GetHomeSTTDashboard");
         }
-        public DataTable GetBaseCourseByCollogeID(Int64 CollegeID , Int16 isnewadmission)
+        public DataTable GetBaseCourseByCollogeID(Int64 CollegeID, Int16 isnewadmission)
         {
             var param = new Dictionary<string, object>();
 
@@ -866,7 +872,7 @@ namespace Portal.Data
                 { "@IpAddress", request.IpAddress }
             };
 
-              _dbAccess.ExecuteNonQuery("Log_SaveAadhaarVerificationDetails", param);
+            _dbAccess.ExecuteNonQuery("Log_SaveAadhaarVerificationDetails", param);
         }
         public async Task SaveAadhaarReVerificationDetailsAsync(LogAadhaarReVerificationRequest request)
         {
@@ -890,7 +896,7 @@ namespace Portal.Data
                 { "@IpAddress", request.IpAddress }
             };
 
-              _dbAccess.ExecuteNonQuery("Log_SaveAadhaarReVerificationDetails", param);
+            _dbAccess.ExecuteNonQuery("Log_SaveAadhaarReVerificationDetails", param);
         }
 
         //stt
@@ -1000,24 +1006,110 @@ namespace Portal.Data
                 param);
         }
 
-    //    public string SaveMasterCourse(
-    //MasterCourseEntity entity)
-    //    {
-    //        var param = new Dictionary<string, object>();
+        //    public string SaveMasterCourse(
+        //MasterCourseEntity entity)
+        //    {
+        //        var param = new Dictionary<string, object>();
 
-    //        string courseJson = JsonConvert.SerializeObject(entity);
+        //        string courseJson = JsonConvert.SerializeObject(entity);
 
-    //        param.Add("@CourseID", entity.CourseID);
-    //        param.Add("@CourseData", courseJson);
-    //        param.Add("@UserLoginID", entity.UserLoginID);
-    //        param.Add("@IPAddress", entity.IPAddress);
+        //        param.Add("@CourseID", entity.CourseID);
+        //        param.Add("@CourseData", courseJson);
+        //        param.Add("@UserLoginID", entity.UserLoginID);
+        //        param.Add("@IPAddress", entity.IPAddress);
 
-    //        return _dbAccess
-    //            .ExecuteScalar(
-    //                "sp_Save_Master_Course",
-    //                param)
-    //            ?.ToString() ?? "N";
-    //    }
+        //        return _dbAccess
+        //            .ExecuteScalar(
+        //                "sp_Save_Master_Course",
+        //                param)
+        //            ?.ToString() ?? "N";
+        //    }
+
+        public DataTable GetCanStaffProfileDetails(string ApplicationID)
+        {
+            var prams = new Dictionary<string, object>();
+            prams.Add("@ApplicationID", ApplicationID);
+            return _dbAccess.GetDataTable("Base_GetCanStaffProfileDetails", prams);
+        }
+
+        public DataTable CheckAccessAsync(
+     long userId,
+     string pageCode
+     )
+        {
+            var param = new Dictionary<string, object>();
+
+            param.Add(
+                "@userId",
+                userId > 0
+                    ? (object)userId
+                    : -1);
+
+            param.Add(
+                "@pageCode",
+                string.IsNullOrWhiteSpace(pageCode)
+                    ? (object)"-1"
+                    : pageCode);
+
+
+
+            return _dbAccess.GetDataTable(
+                "Base_CheckUserPageActivityAccess",
+                param);
+        }
+        public DataTable GetPublishedExamination()
+        {
+            return _dbAccess.GetDataTable("Base_GetPublishedExaminations");
+        }
+
+        public DataTable GetPublishExaminationByInstituteID(long InstituteID)
+        {
+            var param = new Dictionary<string, object>();
+            param.Add("@InstituteID", InstituteID);
+
+            return _dbAccess.GetDataTable("Base_GetPublishExaminationByInstituteID", param);
+        }
+
+
+        public void SaveCaptcha(CaptchaEntity captcha)
+        {
+            var options = new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(3)
+            };
+
+            _memoryCache.Set(
+                $"Captcha_{captcha.CaptchaId}",
+                captcha,
+                options
+            );
+        }
+
+        public CaptchaEntity GetCaptcha(string captchaId)
+        {
+            _memoryCache.TryGetValue(
+                $"Captcha_{captchaId}",
+                out CaptchaEntity captcha
+            );
+
+            return captcha;
+        }
+
+        public void RemoveCaptcha(string captchaId)
+        {
+            _memoryCache.Remove($"Captcha_{captchaId}");
+        }
+
+        public string BatchStatusUpdatetoAssesment(Int64 BatchID, string UserLoginID, string Ipaddress)
+        {
+            var param = new Dictionary<string, object>();
+            param.Add("@BatchID", BatchID);
+            param.Add("@UserLoginID", UserLoginID);
+            param.Add("@IPAddress", Ipaddress);
+            return Convert.ToString(_dbAccess.ExecuteScalar("Institute_BatchStatusUpdatetoAssesment", param));
+        }
 
     }
+
+
 }

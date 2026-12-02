@@ -1151,6 +1151,9 @@ namespace Portal.Data
             param.Add("@CandidateMobileNo", entity.CandidateMobileNo);
             param.Add("@UserLoginID", entity.UserLoginID);
             param.Add("@IPAddress", entity.IPAddress);
+            param.Add("@CategoriesID", entity.CategoriesID);
+            param.Add("@NotPublishedReason", entity.NotPublishedReason);
+
 
             return _dbAccess.ExecuteScalar("Institute_SaveSuccessStory", param).ToString();
 
@@ -1180,7 +1183,7 @@ namespace Portal.Data
 
         }
 
-        public DataTable SearchSuccessStory(Int32 DistrictID, Int32 SectorID, Int64 InstituteID, Int64 CoureseID, Int16 PublishStatus)
+        public DataTable SearchSuccessStory(int DistrictID, int SectorID, long InstituteID, long CoureseID, short PublishStatus, int CategoriesID)
         {
 
             var param = new Dictionary<string, object>();
@@ -1189,6 +1192,7 @@ namespace Portal.Data
             param.Add("@InstituteID", InstituteID);
             param.Add("@courseID", CoureseID);
             param.Add("@PublishStatus", PublishStatus);
+            param.Add("@CategoriesID", CategoriesID);
             return _dbAccess.GetDataTable("Institute_SearchSuccessStory", param);
 
         }
@@ -1336,7 +1340,7 @@ namespace Portal.Data
 
         //requirement institution funding summary
 
-        public DataSet GetRequirementInstitutionFundingDetails(string financialYear, int? stateID, int? districtID, int? talukaID, string Status, int? RegionID)
+        public DataSet GetRequirementInstitutionFundingDetails(string financialYear, int? stateID, int? districtID, int? talukaID, string Status, int? RegionID, int? UserTypeID)
         {
             var param = new Dictionary<string, object>();
             param.Add("@FinancialYear", string.IsNullOrEmpty(financialYear) ? DBNull.Value : (object)financialYear);
@@ -1345,6 +1349,7 @@ namespace Portal.Data
             param.Add("@TalukaID", talukaID.HasValue ? (object)talukaID.Value : DBNull.Value);
             param.Add("@Status", string.IsNullOrEmpty(Status) ? DBNull.Value : (object)Status);
             param.Add("@RegionID", RegionID.HasValue ? (object)RegionID.Value : DBNull.Value);
+            param.Add("@UserTypeID", UserTypeID.HasValue ? (object)UserTypeID.Value : DBNull.Value);
 
 
 
@@ -2051,6 +2056,14 @@ namespace Portal.Data
         }
 
 
+        public DataTable GetRejectedPageChangeTracking(long? InstituteID = null)
+        {
+            var param = new Dictionary<string, object>();
+
+            param.Add("@InstituteID", InstituteID.HasValue ? (object)InstituteID.Value : DBNull.Value);
+
+            return _dbAccess.GetDataTable("Institute_GetRejectedPageChangeTracking", param);
+        }
 
         public DataSet GetApprovalOrdersByYear(int Year)
         {
@@ -2068,6 +2081,8 @@ namespace Portal.Data
             param.Add("@ApprovalOrderID", entity.ApprovalOrderID);
             param.Add("@EffectiveDate", entity.EffectiveDate);
             param.Add("@UnitCode", entity.UnitCode);
+            param.Add("@UnitNo", entity.UnitNo);
+            
 
             return _dbAccess.GetDataSet("usp_SaveCourseApprovalOrder", param);
         }
@@ -2235,6 +2250,16 @@ namespace Portal.Data
             //param.Add("@CourseID", CourseID);
             // param.Add("@ApprovalID", ApprovalID);
             return _dbAccess.GetDataTable("Institute_GetCourseRenewalDetails", param);
+
+        }
+        public DataTable CheckSuccessStoryDuplicateCategory(string CandidateProfileID, int CategoriesID, long ID)
+        {
+            var param = new Dictionary<string, object>();
+
+            param.Add("@CandidateProfileID", CandidateProfileID);
+            param.Add("@CategoriesID", CategoriesID);
+            param.Add("@ID", ID);
+            return _dbAccess.GetDataTable("SuccessStory_CheckDuplicateCategory", param);
 
         }
     }

@@ -33,13 +33,13 @@ const Menu = () => {
     // Helper function to get localized content based on current language
     const getLocalizedContent = (notice) => {
         const currentLang = i18n.language; // 'en' or 'mr'
-        
+
         return {
-            title: currentLang === 'mr' && notice.NotificationTitleMarathi 
-                ? notice.NotificationTitleMarathi 
+            title: currentLang === 'mr' && notice.NotificationTitleMarathi
+                ? notice.NotificationTitleMarathi
                 : notice.NotificationTitle,
-            textContent: currentLang === 'mr' && notice.TextContentMarathi 
-                ? notice.TextContentMarathi 
+            textContent: currentLang === 'mr' && notice.TextContentMarathi
+                ? notice.TextContentMarathi
                 : notice.TextContent,
             fileURL: notice.FileContentURL
         };
@@ -75,7 +75,7 @@ const Menu = () => {
                         const transformedData = response.data.Data.map(item => ({
                             NotificationID: item.ID,
                             NotificationTitle: `Approval Order No: ${item.ApprovalOrderNo} - ${item.ApprovalOrderDateDisplay}`,
-                            NotificationTitleMarathi: item.ApprovalOrderNoMarathi 
+                            NotificationTitleMarathi: item.ApprovalOrderNoMarathi
                                 ? `मंजुरी आदेश क्र.: ${item.ApprovalOrderNoMarathi} - ${item.ApprovalOrderDateDisplayMarathi}`
                                 : null,
                             TextContent: item.ApprovalOrderRemakr || `Approval Order ${item.ApprovalOrderNo}`,
@@ -189,9 +189,22 @@ const Menu = () => {
                                                             </span>
                                                         )}
                                                         {localized.textContent && (
-                                                            <p className="text-gray-500 text-xs mt-1 line-clamp-1">
+                                                            // <p className="text-gray-500 text-xs mt-1 line-clamp-1">
+                                                            //     {localized.textContent}
+                                                            // </p>
+                                                            <a
+                                                                href={localized.textContent}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="text-blue-600 hover:underline text-sm sm:text-base line-clamp-2 block"
+                                                            >
                                                                 {localized.textContent}
-                                                            </p>
+                                                                {/* {notice.DisplayNewImage === 1 && (
+                                                                    <span className="text-red-500 font-bold ml-2 text-xs px-2 py-0.5 bg-red-50 rounded-sm">
+                                                                        {t('new') || "New!"}
+                                                                    </span>
+                                                                )} */}
+                                                            </a>
                                                         )}
                                                     </li>
                                                 );
@@ -282,9 +295,22 @@ const Menu = () => {
                                                     </div>
                                                 )}
                                                 {localized.textContent && (
-                                                    <p className="text-gray-600 text-xs sm:text-sm mt-1 leading-relaxed">
+                                                    // <p className="text-gray-600 text-xs sm:text-sm mt-1 leading-relaxed">
+                                                    //     {localized.textContent}
+                                                    // </p>
+                                                    <a
+                                                        href={localized.textContent}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-blue-600 hover:underline text-sm sm:text-base line-clamp-2 block"
+                                                    >
                                                         {localized.textContent}
-                                                    </p>
+                                                        {/* {notice.DisplayNewImage === 1 && (
+                                                                    <span className="text-red-500 font-bold ml-2 text-xs px-2 py-0.5 bg-red-50 rounded-sm">
+                                                                        {t('new') || "New!"}
+                                                                    </span>
+                                                                )} */}
+                                                    </a>
                                                 )}
                                             </li>
                                         );

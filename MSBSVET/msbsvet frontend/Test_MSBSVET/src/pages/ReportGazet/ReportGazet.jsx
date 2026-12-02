@@ -1186,7 +1186,7 @@ const ReportGazet = () => {
         const left = (window.screen.width - popupWidth) / 2;
         const top = (window.screen.height - popupHeight) / 2;
 
-        const documentUrl = `${window.location.origin}/React/ReportGazetPrint?${params.toString()}`
+        const documentUrl = `${window.location.origin}/ReportGazetPrint?${params.toString()}`
 
         const popup = window.open(
             ``,

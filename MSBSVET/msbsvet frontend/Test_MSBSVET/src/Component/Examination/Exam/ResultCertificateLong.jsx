@@ -622,8 +622,6 @@ const ResultCertificateLong = () => {
       // That threw a ReferenceError right after a successful call, which
       // was silently caught below — so setTableData() never ran and the
       // UI never updated even though the API returned 200 with data.
-      console.log("ResultInstituteWiseAPI response:", res);
-      console.log("ResultInstituteWiseAPI response:", res.data);
 
       SwalHelper.close();
 
@@ -641,7 +639,6 @@ const ResultCertificateLong = () => {
       }
     } catch (err) {
       SwalHelper.close();
-      console.log("handleSearch error:", err);
       SwalHelper.error("Error", "API failed");
     } finally {
       setLoading(false);
@@ -652,7 +649,7 @@ const ResultCertificateLong = () => {
     try {
       SwalHelper.loading("Downloading...", "Please wait.");
 
-      const isResultFresh = "F";
+      const isResultFresh = item?.IsResultFresh || 'F';
       let apiUrl = "";
       let payload = {};
 

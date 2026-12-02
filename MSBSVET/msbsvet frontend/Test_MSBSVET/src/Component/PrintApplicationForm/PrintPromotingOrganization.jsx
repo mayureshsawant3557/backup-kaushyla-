@@ -457,22 +457,14 @@ import agent from '../../lib/api/agent'
 import { getDeviceIP } from '../../utils/CommonHelper' // adjust path if needed
 import BoardLogo from '../../assets/Board Logo - small size.jpg'
 import independencedayindia from '../../assets/independencedayindia20.jpg'
+import VerifiedIcon from '../../assets/VerifiedIcon.jpg'
+import PendingIcon from '../../assets/QuestionMark.png'
+import RejectedIcon from '../../assets/NotVerifiedIcon.jpg'
 import {
     GetAssociatedInstituteByPromotingOrganisationID,
     GetPromoterDetailsByInstituteID,
     GetPromotingOrganisationDetails
 } from '../../Endpoints_All/Base/Institute'
-
-const VERIFIED_ICON = 'https://msbsvet.edu.in/Images/RightSign.png'
-const QUESTION_ICON = 'https://msbsvet.edu.in/Images/QuestionMark.png'
-// Red circle + red cross, same style as the green right sign.
-// Replace with a hosted URL (e.g. 'https://msbsvet.edu.in/Images/Cross.png') if you have one.
-const REJECTED_ICON = `data:image/svg+xml;utf8,${encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' +
-    '<circle cx="12" cy="12" r="10" fill="none" stroke="#f74b4b" stroke-width="2.4"/>' +
-    '<path d="M8.2 8.2l7.6 7.6M15.8 8.2l-7.6 7.6" stroke="#f74b4b" stroke-width="2.6" stroke-linecap="round"/>' +
-    '</svg>'
-)}`
 
 const fmt = (val, fallback = '—') => val || fallback
 const fmtDate = d => {
@@ -482,13 +474,13 @@ const fmtDate = d => {
 const cleanStatus = s => (s || '').toString().trim().toUpperCase()
 
 /* One icon component used everywhere:
-   V = VERIFIED_ICON, R = REJECTED_ICON, ANY other value = QUESTION_ICON */
+   V = VerifiedIcon, R = RejectedIcon, ANY other value = PendingIcon */
 const StatusIcon = ({ status, size = 26 }) => {
     const s = cleanStatus(status)
 
-    if (s === 'V') return <img width={`${size}px`} src={VERIFIED_ICON} alt="verified" />
-    if (s === 'R') return <img width={`${size}px`} src={REJECTED_ICON} alt="rejected" />
-    return <img width={`${size}px`} src={QUESTION_ICON} alt="not verified" />
+    if (s === 'V') return <img width={`${size}px`} src={VerifiedIcon} alt="verified" />
+    if (s === 'R') return <img width={`${size}px`} src={RejectedIcon} alt="rejected" />
+    return <img width={`${size}px`} src={PendingIcon} alt="not verified" />
 }
 
 /* Status badge: V = Verified, R = Rejected, anything else = Not Verified */
@@ -555,7 +547,7 @@ function PromotingOrganization() {
         const top = (window.screen.height - popupHeight) / 2
 
         window.open(
-            `${window.location.origin}/React/InstituteDetailsPrint?instituteId=${instId}&courseCode=${courseCode}`,
+            `${window.location.origin}/InstituteDetailsPrint?instituteId=${instId}&courseCode=${courseCode}`,
             '_blank',
             `width=${popupWidth},height=${popupHeight},top=${top},left=${left}`
         )
@@ -578,7 +570,7 @@ function PromotingOrganization() {
         const top = (window.screen.height - popupHeight) / 2
 
         window.open(
-            `${window.location.origin}/React/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${staffLoginId}`,
+            `${window.location.origin}/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${staffLoginId}`,
             '_blank',
             `width=${popupWidth},height=${popupHeight},top=${top},left=${left}`
         )
@@ -828,7 +820,7 @@ function PromotingOrganization() {
                     <div className='mt-4 border-t border-black pt-2 text-center text-sm font-semibold'>
                         <p>
                             Promoting Organization ID: {fmt(promotingOrgId || o?.ApplicationID)}
-                            
+
                         </p>
                         <p>Date: {fmtDate(o?.PromotingOrganizationRegistrationDate)}</p>
                     </div>

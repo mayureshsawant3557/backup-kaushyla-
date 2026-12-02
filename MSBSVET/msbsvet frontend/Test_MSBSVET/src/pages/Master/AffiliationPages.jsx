@@ -95,7 +95,7 @@ export default function MasterAffiliationPages() {
   useEffect(() => {
     const user = JSON.parse(sessionStorage.getItem("userInfoAll"));
     if (!user || Number(user.UserTypeID) !== 11) {
-      window.location.href = "http://localhost:5173/react";
+      window.location.href = `${window.location.origin}`;
     }
   }, []);
 
@@ -411,7 +411,7 @@ export default function MasterAffiliationPages() {
 
               <button
                 type="button"
-                onClick={() => { window.location.href = "http://localhost:5173/react"; }}
+                onClick={() => { window.location.href = `${window.location.origin}`; }}
                 title="Close"
                 className="flex items-center gap-2 pl-2 pr-2 py-2 bg-rose-600 hover:bg-rose-600 text-white text-xs font-semibold rounded-full transition-all active:scale-95 shadow-sm"
               >
@@ -615,7 +615,7 @@ export default function MasterAffiliationPages() {
                       type="text"
                       value={currentRecord.ReactPageUrl}
                       onChange={set("ReactPageUrl")}
-                      placeholder="/React/Institute/InstitutePayment"
+                      placeholder="/Institute/InstitutePayment"
                       className="w-full px-3 py-2.5 border border-slate-200 rounded-lg text-sm font-mono text-slate-800 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition-all placeholder:text-slate-300"
                     />
                   </div>

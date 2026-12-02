@@ -26,10 +26,8 @@ namespace Portal.Entities.Attendance
 
         public IFormFile? Selfie { get; set; }
 
-        public string WorkSummary { get; set; }     // For Tesing
+        public Int64  CollegeId{ get; set; }
 
-        public DateTime? AttendanceDate { get; set; }
-
-        public DateTime? PunchInT { get; set; }
+        public Int64? CourseId { get; set; }
     }
 }

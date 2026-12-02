@@ -80,6 +80,7 @@ const ApprovalRejectedCandidateListPage = () => {
         batchType,
         batchId,
         batchName,
+        batchTypeId,
         setSummary: setFilterSummary,
         setErrorMessage
     }) => {
@@ -116,6 +117,7 @@ const ApprovalRejectedCandidateListPage = () => {
                 CollegeID: Number(collegeId) || 1,
                 AdmissionYearID: Number(admissionYearId),
                 BatchID: Number(batchId) || 0,
+                BatchTypeID: Number(batchTypeId) || 0,
                 Flag: "AR",
                 RegionID: Number(regionId) || 0,
             };

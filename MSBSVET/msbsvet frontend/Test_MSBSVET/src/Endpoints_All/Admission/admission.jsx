@@ -25,3 +25,4 @@ export const UpdateBatchDetails = `${baseURL}/api/InstituteBase/UpdateBatchDetai
 export const IsAdmissionDateOver = `${baseURL}/api/Admission/is-admission-date-over`;
 export const GetNewBatchDetails =  `${baseURL}/api/InstituteBase/GetNewBatchDetails`;
 export const SaveBatchDetails =  `${baseURL}/api/InstituteBase/SaveBatchDetails`;
+export const IsLastDateOfAdmissionApprovalOver = `${baseURL}/api/Admission/is-admission-approval-date-over`;

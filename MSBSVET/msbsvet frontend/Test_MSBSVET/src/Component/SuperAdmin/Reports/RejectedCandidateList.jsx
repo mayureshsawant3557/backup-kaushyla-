@@ -101,13 +101,17 @@ const AdmissionRejectedListPage = () => {
 
             const mapping = await fetchUserMappingData();
 
-            if (userInfo?.UserTypeID === 61) {
-                collegeId = Number(mapping.instituteId) || 0;
-            }
-
             const typeId = Number(userInfo?.UserTypeID);
 
-            if (
+            // Institute User
+            if (typeId === 61) {
+                collegeId = Number(mapping.instituteId) || 0;
+
+                regionId = 1;
+            }
+
+            // District/Region based users
+            else if (
                 (typeId === 10 || typeId === 13 || typeId === 14) &&
                 Number(districtId) > 0
             ) {
@@ -697,7 +701,7 @@ const AdmissionRejectedListPage = () => {
                                             tableId="admission-rejected-candidates-table"
                                             maxHeight="500px"
                                             stickyHeader={true}
-                                            emptyStateMessage="No pending candidates found"
+                                            emptyStateMessage="No Rejected candidates found"
                                             emptyStateSubMessage="Try adjusting your search criteria"
                                             showSearch={true}
                                             showExport={true}

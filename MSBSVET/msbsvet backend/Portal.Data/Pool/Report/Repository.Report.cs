@@ -28,8 +28,8 @@ namespace Portal.Data
 
 			return _dbAccess.GetDataSet("Report_GenerateReport", param);
 		}
-		public DataSet GetCandidateList(Int64 CourseID, Int64 CollegeID, int AdmissionYearID, string Flag, int RegionID)
-		{
+		public DataSet GetCandidateList(Int64 CourseID, Int64 CollegeID, int AdmissionYearID, string Flag, int RegionID, Int64 BatchID, int BatchTypeID)
+        {
 			var param = new Dictionary<string, object>();
 
 			param.Add("@CourseID", CourseID);
@@ -37,8 +37,10 @@ namespace Portal.Data
 			param.Add("@AdmissionYearID", AdmissionYearID);
 			param.Add("@Flag", Flag);
 			param.Add("@RegionID", RegionID);
+            param.Add("@BatchID", BatchID);
+            param.Add("@BatchTypeID", BatchTypeID);
 
-			return _dbAccess.GetDataSet("Admission_GetCandidateList", param);
+            return _dbAccess.GetDataSet("Admission_GetCandidateList", param);
 		}
 
         public DataSet GetITIPrincipalDetails(int ManagementType, string InstType1, string InstType2)
@@ -151,5 +153,11 @@ namespace Portal.Data
 			param.Add("@DistrictID", DistrictID);
 			return _dbAccess.GetDataTable("Result_Report_Gazette", param);
 		}
+
+		public DataTable GetSecurityDepositeDetails()
+		{
+			var param = new  Dictionary<string, object>();
+            return _dbAccess.GetDataTable("Institute_GetAllPaidSecurityFeeDetails", param);
+        }
     }
 }

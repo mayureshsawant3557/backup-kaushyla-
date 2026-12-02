@@ -1184,6 +1184,7 @@ const ApprovalCourseSummary = () => {
                 IPAddress: ipAddress || "0.0.0.0",
 
                 UnitCode: row.UnitCode ? parseInt(row.UnitCode) : 0,
+                UnitNo: row.UnitNo != null ? parseInt(row.UnitNo, 10) : null,
             };
 
             const response = await agent.post(SaveCourseApprovalOrder, payload, {

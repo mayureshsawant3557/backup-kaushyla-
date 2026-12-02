@@ -284,7 +284,7 @@ const PromotingOrganizationSearch = () => {
  const navigateToPrint = (row) => {
         const instituteId = row.InstituteID;
         const promotingOrgId = row.ProfileID;
-     const url = `/react/PromotingOrganizationPrint?instituteId=${instituteId}&promotingOrgId=${promotingOrgId}&isPromotingId=true`;
+     const url = `/PromotingOrganizationPrint?instituteId=${instituteId}&promotingOrgId=${promotingOrgId}&isPromotingId=true`;
 
         window.open(
             url,

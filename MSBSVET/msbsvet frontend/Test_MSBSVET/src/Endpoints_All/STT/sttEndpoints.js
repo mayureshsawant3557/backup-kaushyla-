@@ -32,4 +32,11 @@ export const SubmitSTTAssessment = `${STT_ROOT}/submit`;
 
 /* GET - KPI dashboard summary for a batch */
 export const GetSTTDashboard = (batchId) =>
-  `${STT_ROOT}/dashboard/${batchId}`;
+    `${STT_ROOT}/dashboard/${batchId}`;
+
+
+export const GetSTTCourseApprovalList = "/api/STTCourseApproval/course-approval-list";
+export const SaveSTTCourseApprovals = "/api/STTCourseApproval/save-approve-courses";
+    
+
+

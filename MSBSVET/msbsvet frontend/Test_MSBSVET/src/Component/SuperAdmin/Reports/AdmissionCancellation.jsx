@@ -18,11 +18,13 @@ import PrintAdmissionCancellationLetter from "./PrintAdmissionCancellationLetter
 import { ThemeContext } from "../../Context/ThemeContext";
 import { GetCandidateName } from "../../../Endpoints_All/Base/masterData";
 import { useAuth } from "../../../Hooks/AuthContext";
+import { getDeviceIP } from "../../../utils/CommonHelper";
 
 const PrintAdmissionCancellationSlipPage = () => {
   const { startLoading, stopLoading } = useLoading();
   const { color } = useContext(ThemeContext);
   const { userInfo } = useAuth();
+  const [ipAddress, setIpAddress] = useState("0.0.0.0");
   const [state, setState] = useState({
     applicationNumber: "",
     searchResults: [],
@@ -42,8 +44,21 @@ const PrintAdmissionCancellationSlipPage = () => {
   };
 
   useEffect(() => {
-    getInstituteId();
+    window.scrollTo(0, 0);
   }, []);
+
+  useEffect(() => {
+    getInstituteId();
+    fetchIP();
+  }, []);
+
+  const fetchIP = async () => {
+    try {
+      const ip = await getDeviceIP();
+      setIpAddress(ip);
+    } catch (err) {
+    }
+  };
 
   const getInstituteId = async () => {
     try {
@@ -186,11 +201,14 @@ const PrintAdmissionCancellationSlipPage = () => {
   };
   const getApplicationID = async (applicationDisplayID) => {
     try {
+      const cleanedApplicationID =
+        applicationDisplayID?.trim();
+
       const response = await agent.get(
         getApplicationIDByApplicationIDDisplay,
         {
           params: {
-            ApplicationIDDisplay: applicationDisplayID
+            ApplicationIDDisplay: cleanedApplicationID
           }
         }
       );
@@ -231,9 +249,10 @@ const PrintAdmissionCancellationSlipPage = () => {
   };
 
   const handleSearch = async () => {
-    const { applicationNumber, searchResults } = state;
+    const applicationNumber =
+      state.applicationNumber.trim();
 
-    if (!applicationNumber.trim()) {
+    if (!applicationNumber) {
       updateState({
         filteredResults: [],
         selectedApplication: null,
@@ -251,8 +270,6 @@ const PrintAdmissionCancellationSlipPage = () => {
     });
 
     try {
-      const searchTerm = applicationNumber.trim().toLowerCase();
-
       const applicationID = await getApplicationID(applicationNumber);
 
       if (!applicationID) {
@@ -394,7 +411,8 @@ const PrintAdmissionCancellationSlipPage = () => {
         RoundID: item.roundID,
         UserLoginID: userLoginId,
         ReportingStatus: "C",
-        Flag: "PrintAdmissionCancellationLetter"
+        Flag: "PrintAdmissionCancellationLetter",
+        CreatedByIPAddress: ipAddress
       };
 
       const response = await agent.get(getAdmissionSummary, { params });
@@ -554,57 +572,105 @@ const PrintAdmissionCancellationSlipPage = () => {
       return false;
     }
 
-    const printContent = await getCancellationPrintHTML(printData);
-    const allStyles = getAllStyles();
+    try {
+      const printContent = await getCancellationPrintHTML(printData);
+      const allStyles = getAllStyles();
 
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-          <head>
-              <title>Admission Cancellation Letter - ${candidateName}</title>
-              <meta charset="UTF-8" />
-              <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-              <script src="https://cdn.tailwindcss.com"></script>
-              <style>
-                  ${allStyles}
-                  @media print {
-                      body {
-                          margin: 0;
-                          padding: 20px;
-                          -webkit-print-color-adjust: exact !important;
-                          print-color-adjust: exact !important;
-                      }
-                      .no-print {
-                          display: none !important;
-                      }
-                      button {
-                          display: none !important;
-                      }
-                  }
-                  .page-break {
-                      page-break-before: always;
-                  }
-              </style>
-          </head>
-          <body style="margin: 0; padding: 20px; background: white;">
-              <div class="print-container" style="max-width: 1200px; margin: 0 auto;">
-                  ${printContent}
-              </div>
-              <script>
-                  window.onload = function() {
-                      setTimeout(function() {
-                          window.print();
-                      }, 500);
-                  };
-              <\/script>
-          </body>
-      </html>
-    `);
+      const html = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Admission Cancellation Letter</title>
 
-    printWindow.document.close();
-    return true;
+                <meta charset="UTF-8" />
+
+                <meta
+                    name="viewport"
+                    content="width=device-width, initial-scale=1.0"
+                />
+
+                <base href="${window.location.origin}/" />
+
+                <style>
+                    ${allStyles}
+
+                    @media print {
+                        body {
+                            margin: 0;
+                            padding: 20px;
+                            -webkit-print-color-adjust: exact !important;
+                            print-color-adjust: exact !important;
+                        }
+
+                        .no-print {
+                            display: none !important;
+                        }
+
+                        button {
+                            display: none !important;
+                        }
+                    }
+
+                    .page-break {
+                        page-break-before: always;
+                    }
+                </style>
+            </head>
+
+            <body
+                style="
+                    margin: 0;
+                    padding: 20px;
+                    background: white;
+                "
+            >
+                <div
+                    class="print-container"
+                    style="
+                        max-width: 1200px;
+                        margin: 0 auto;
+                    "
+                >
+                    ${printContent}
+                </div>
+
+                <script>
+                    window.onload = function () {
+                        setTimeout(function () {
+                            window.print();
+                        }, 500);
+                    };
+                <\/script>
+            </body>
+            </html>
+        `;
+
+      const blob = new Blob(
+        [html],
+        { type: "text/html" }
+      );
+
+      const blobUrl = URL.createObjectURL(blob);
+
+      printWindow.location.href = blobUrl;
+
+      return true;
+
+    } catch (error) {
+      console.error(
+        "Error preparing cancellation print window:",
+        error
+      );
+
+      printWindow.close();
+
+      alert(
+        "Unable to prepare the admission cancellation letter."
+      );
+
+      return false;
+    }
   };
-
   const handlePrintClick = async (item) => {
     if (!item) {
       updateState({ errorMessage: "No item selected for printing" });
@@ -695,7 +761,7 @@ const PrintAdmissionCancellationSlipPage = () => {
                 <input
                   type="text"
                   value={state.applicationNumber}
-                  onChange={(e) => updateState({ applicationNumber: e.target.value })}
+                  onChange={(e) => updateState({ applicationNumber: e.target.value.trim() })}
                   onKeyPress={handleKeyPress}
                   placeholder="Enter application form number"
                   className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 uppercase"

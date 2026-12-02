@@ -406,17 +406,41 @@ function speakViaWebSpeech(textToSpeak, lang, sessionId, onStart, onEnd, onError
 }
 
 /**
- * Continuously speak text aloud using Somya-IndicTTS GGUF engine via backend service.
+ * Extract concise spoken summary (first 1-2 clean sentences, max ~220 chars)
+ * to avoid reading lengthy tables, raw numbers, and directory listings.
+ */
+export function getSpokenSummary(rawText, maxChars = 220) {
+    if (!rawText) return '';
+    const cleaned = cleanTextForSpeech(rawText);
+    if (!cleaned) return '';
+    if (cleaned.length <= maxChars) return cleaned;
+
+    const parts = cleaned.split(/([।\.!?\n]+)/);
+    let summary = '';
+    for (let i = 0; i < parts.length; i++) {
+        if (!parts[i]) continue;
+        if (summary.length + parts[i].length <= maxChars) {
+            summary += parts[i];
+            if (/[।\.!?\n]/.test(parts[i]) && summary.trim().length >= 40) {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+    return summary.trim() || cleaned.slice(0, maxChars);
+}
+
+/**
+ * Continuously speak text aloud using configured TTS engine via backend service.
  * Plays sequential sentence chunks with prefetching for gapless, continuous speech.
  * 
  * @param {string} text - The text to speak
  * @param {string} lang - 'mr' or 'en'
- * @param {function} onStart - Callback when speech starts
- * @param {function} onEnd - Callback when speech finishes
- * @param {function} onError - Callback if speech fails
+ * @param {object} options - Callbacks { onStart, onEnd, onError, engine }
  * @returns {number} Session ID of the active speech
  */
-export function speakText(text, lang = 'mr', { onStart, onEnd, onError } = {}) {
+export function speakText(text, lang = 'mr', { onStart, onEnd, onError, engine } = {}) {
     // Immediately stop any currently playing speech or session
     stopSpeaking();
     unlockAudio();
@@ -439,7 +463,10 @@ export function speakText(text, lang = 'mr', { onStart, onEnd, onError } = {}) {
     const normalizedLang = (lang === 'mr' || lang === 'mr-IN' || lang === 'marathi')
         ? 'mr'
         : ((lang === 'hi' || lang === 'hi-IN' || lang === 'hindi') ? 'hi' : 'en');
-    const selectedEngine = normalizedLang === 'mr' ? 'somya' : 'google';
+    const activeEnginePreference = engine
+        || (typeof window !== 'undefined' && window.__MSBSVET_TTS_ENGINE)
+        || 'google';
+    const selectedEngine = activeEnginePreference.toLowerCase() === 'somya' ? 'somya' : 'google';
     const allowFallback = true;
     console.log(`[Kaushalya Voice] [SID:${sessionId}] Starting playback pipeline for ${chunks.length} chunk(s) via ${selectedEngine.toUpperCase()} (${normalizedLang})`);
 

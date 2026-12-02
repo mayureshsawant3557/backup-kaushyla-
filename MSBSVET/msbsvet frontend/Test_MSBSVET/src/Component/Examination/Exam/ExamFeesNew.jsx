@@ -27,20 +27,20 @@ import { useAuth } from "../../../Hooks/AuthContext";
 /*  BatchView — shown to UserTypeID === 61 (Institute users)  */
 /* ─────────────────────────────────────────────────────────── */
 const BatchView = ({ color }) => {
-  const [batchData, setBatchData]         = useState([]);
-  const [loading, setLoading]             = useState(false);
-  const [instituteId, setInstituteId]     = useState(null);   // numeric ID (internal)
+  const [batchData, setBatchData] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [instituteId, setInstituteId] = useState(null);   // numeric ID (internal)
   const [instituteCode, setInstituteCode] = useState("");     // display code shown to user
-  const [currentYear, setCurrentYear]     = useState(null);
+  const [currentYear, setCurrentYear] = useState(null);
   const navigate = useNavigate();
- const {userInfo} = useAuth();
+  const { userInfo } = useAuth();
   useEffect(() => { initBatchView(); }, []);
 
 
   const initBatchView = async () => {
     setLoading(true);
     try {
-     
+
       const code = userInfo?.InstituteCode || userInfo?.UserLoginID || "";
 
       if (!code) {
@@ -52,7 +52,7 @@ const BatchView = ({ color }) => {
       setInstituteCode(code);
 
       // STEP 1 — resolve numeric InstituteID
-      const instituteRes   = await agent.get(GetInstituteIDByInstituteCodeAPI, {
+      const instituteRes = await agent.get(GetInstituteIDByInstituteCodeAPI, {
         params: { InstituteCode: code },
       });
       const fetchedId = instituteRes?.data?.Data;
@@ -64,7 +64,7 @@ const BatchView = ({ color }) => {
       }
 
       // STEP 2 — current admission year
-      const yearRes  = await agent.get(GetCurrentAdmissionYearAPI);
+      const yearRes = await agent.get(GetCurrentAdmissionYearAPI);
       const yearData = yearRes?.data?.Data?.[0] || null;
       setCurrentYear(yearData);
 
@@ -80,8 +80,9 @@ const BatchView = ({ color }) => {
 
   const loadBatches = async (id) => {
     try {
-      const res     = await agent.get(GetBatchesForExamFeesAPI, { params: { instituteId: id } });
+      const res = await agent.get(GetBatchesForExamFeesAPI, { params: { instituteId: id } });
       const batches = res?.data?.Data || [];
+
       setBatchData(batches);
     } catch (err) {
       console.error("loadBatches error:", err);
@@ -90,16 +91,16 @@ const BatchView = ({ color }) => {
 
   /* ── Table column definitions ── */
   const batchColumns = [
-    { key: "srNo",           header: "Sr. No.",          width: "70px"  },
-    { key: "BatchID",        header: "Batch ID",          width: "160px" },
-    { key: "CourseName",     header: "Course Name",       className: "text-left" },
-    { key: "ExamType",       header: "Exam Type"          },
-    { key: "BatchStartDate", header: "Start Date"         },
-    { key: "BatchEndDate",   header: "End Date"           },
-    { key: "Admitted",       header: "Admitted"           },
-    { key: "Approved",       header: "Approved"           },
-    { key: "Examinee",       header: "Examinee"           },
-    { key: "BatchStatus",    header: "Status"             },
+    { key: "srNo", header: "Sr. No.", width: "70px" },
+    { key: "BatchID", header: "Batch ID", width: "160px" },
+    { key: "CourseName", header: "Course Name", className: "text-left" },
+    { key: "ExamType", header: "Exam Type", className: 'text-center', headerClassName: 'text-center' },
+    { key: "BatchStartDate", header: "Batch Start Date", className: 'text-center', headerClassName: 'text-center' },
+    { key: "BatchEndDate", header: "Batch End Date", className: 'text-center', headerClassName: 'text-center' },
+    { key: "Admitted", header: "Admitted", className: 'text-center', headerClassName: 'text-center' },
+    { key: "Approved", header: "Approved", className: 'text-center', headerClassName: 'text-center' },
+    { key: "Examinee", header: "Examinee", className: 'text-center', headerClassName: 'text-center' },
+    { key: "BatchStatus", header: "Batch Status", width: "160px", className: 'text-center', headerClassName: 'text-center' },
   ];
 
   /* ── Cell renderer ── */
@@ -109,9 +110,9 @@ const BatchView = ({ color }) => {
         return index + 1;
 
       case "BatchID": {
-        const raw   = item.BatchID ?? item.batchId ?? item.batchID ?? "-";
+        const raw = item.BatchID ?? item.batchId ?? item.batchID ?? "-";
         const match = String(raw).match(/>(.*?)<\/a>/);
-        const id    = match ? match[1] : raw;
+        const id = match ? match[1] : raw;
         return (
           <button
             type="button"
@@ -129,15 +130,45 @@ const BatchView = ({ color }) => {
       case "ExamType":
         return item.ExamType ?? item.examType ?? item.Exam_Type ?? "-";
 
-      case "BatchStartDate": {
-        const v = item.BatchStartDate ?? item.batchStartDate ?? item.StartDate ?? item.startDate;
-        return v ? new Date(v).toLocaleDateString("en-GB") : "-";
+      // case "BatchStartDate": {
+      //   const v = item.BatchStartDate ?? item.batchStartDate ?? item.StartDate ?? item.startDate;
+      //   return v ? new Date(v).toLocaleDateString("en-GB") : "-";
+      // }
+
+      // case "BatchEndDate": {
+      //   const v = item.BatchEndDate ?? item.batchEndDate ?? item.EndDate ?? item.endDate;
+      //   return v ? new Date(v).toLocaleDateString("en-GB") : "-";
+      // }
+
+      case "BatchStartDate":
+      case "BatchEndDate": {
+        const isStartDate = column.key === "BatchStartDate";
+
+        const value = isStartDate
+          ? item.BatchStartDate ?? item.batchStartDate ?? item.StartDate ?? item.startDate
+          : item.BatchEndDate ?? item.batchEndDate ?? item.EndDate ?? item.endDate;
+
+        if (!value || value === "-") return "-";
+
+        // API returns dates in DD/MM/YYYY format.
+        const dateParts = String(value).match(
+          /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/
+        );
+
+        let date;
+
+        if (dateParts) {
+          const [, day, month, year] = dateParts;
+          date = new Date(Number(year), Number(month) - 1, Number(day));
+        } else {
+          date = new Date(value);
+        }
+
+        if (Number.isNaN(date.getTime())) return "-";
+
+        return date.toLocaleDateString("en-GB");
       }
 
-      case "BatchEndDate": {
-        const v = item.BatchEndDate ?? item.batchEndDate ?? item.EndDate ?? item.endDate;
-        return v ? new Date(v).toLocaleDateString("en-GB") : "-";
-      }
 
       case "Admitted":
         return item.Admitted ?? item.admitted ?? item.TotalAdmitted ?? "0";
@@ -149,16 +180,21 @@ const BatchView = ({ color }) => {
         return item.Examinee ?? item.examinee ?? item.TotalExaminee ?? "0";
 
       case "BatchStatus": {
-        const status = item.BatchStatus ?? item.batchStatus ?? item.Status ?? item.status ?? "-";
+        const status = item.BatchStatusName ?? item.batchStatus ?? item.Status ?? item.status ?? "-";
         const colorMap = {
           "Ready for Assessment": "bg-green-100 text-green-700 border border-green-200",
-          "Re-Exam":              "bg-orange-100 text-orange-700 border border-orange-200",
-          "Completed":            "bg-blue-100 text-blue-700 border border-blue-200",
-          "Pending":              "bg-yellow-100 text-yellow-700 border border-yellow-200",
+          "Re-Exam": "bg-orange-100 text-orange-700 border border-orange-200",
+          "Completed": "bg-blue-100 text-blue-700 border border-blue-200",
+          "Pending": "bg-yellow-100 text-yellow-700 border border-yellow-200",
         };
         const cls = colorMap[status] ?? "bg-gray-100 text-gray-600 border border-gray-200";
+
         return (
-          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${cls}`}>
+          <span
+            className={`inline-flex items-center justify-center whitespace-nowrap
+      px-3 py-1 rounded-full text-xs font-semibold leading-5
+      ${cls}`}
+          >
             {status}
           </span>
         );
@@ -176,7 +212,7 @@ const BatchView = ({ color }) => {
         {/* Legend — NO year here */}
         <legend className={`flex items-center ${color} text-white px-4 py-2 rounded-md ml-4 text-sm font-semibold`}>
           <FaBars className="mr-2" />
-          Batch List
+          Exam Fees
         </legend>
 
         <div className="p-4">
@@ -266,13 +302,20 @@ const ExamFeesView = ({ color }) => {
   const [selectedData, setSelectedData] = useState(null);
   const [search, setSearch] = useState("");
   const { userInfo } = useAuth();
- 
 
-  const courseTypeOptions = courseTypeList.map((x) => ({ label: x.CourseType,  value: x.CourseTypeID }));
-  const examTypeOptions   = examTypeList.map((x)    => ({ label: x.ExamType,   value: x.ExamTypeID   }));
+
+  const courseTypeOptions = courseTypeList.map((x) => ({
+    label: x.CourseType,
+    value: String(x.CourseTypeID)
+  }));
+
+  const examTypeOptions = examTypeList.map((x) => ({
+    label: x.ExamType,
+    value: String(x.ExamTypeID)
+  }));
 
   useEffect(() => {
-    
+
     loadMaster();
     loadGrid();
   }, []);
@@ -299,41 +342,51 @@ const ExamFeesView = ({ color }) => {
     }
   };
 
+  const formatDateTimeLocal = (value) => {
+    if (!value) return "";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    const pad = (n) => String(n).padStart(2, "0");
+
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+
   const columns = [
-    { key: "srNo",               header: "Sr.No.",             width: "60px"  },
-    { key: "CourseType",         header: "Course Type",         className: "text-left" },
-    { key: "ExamType",           header: "Exam Type"            },
-    { key: "BoardFees",          header: "Board Fees"           },
-    { key: "AssessmentFees",     header: "Assessment Fees"      },
-    { key: "ExamFees",           header: "Exam Fees"            },
-    { key: "ImplementationDate", header: "Implementation Date"  },
-    { key: "action",             header: "Edit", sortable: false },
+    { key: "srNo", header: "Sr.No.", width: "60px", className: 'text-center', headerClassName: 'text-center' },
+    { key: "CourseType", header: "Course Type", className: 'text-center', headerClassName: 'text-center' },
+    { key: "ExamType", header: "Exam Type", className: 'text-center', headerClassName: 'text-center' },
+    { key: "BoardFees", header: "Board Fees", className: 'text-center', headerClassName: 'text-center' },
+    { key: "AssessmentFees", header: "Assessment Fees", className: 'text-center', headerClassName: 'text-center' },
+    { key: "ExamFees", header: "Exam Fees", className: 'text-center', headerClassName: 'text-center' },
+    { key: "ImplementationDate", header: "Implementation Date", className: 'text-center', headerClassName: 'text-center' },
+    { key: "action", header: "Edit", sortable: false, className: 'text-center', headerClassName: 'text-center' },
   ];
 
-  const handleEdit = async (id) => {
-    try {
-      const res  = await agent.get(GetExamFeesByIDAPI + id);
-      const data = Array.isArray(res.data) ? res.data[0] : res.data;
-      if (data) {
-        setSelectedData({
-          id:                 data.ID,
-          courseTypeID:       data.CourseTypeID,
-          examTypeID:         data.ExamTypeID,
-          boardFees:          data.BoardFees,
-          assessmentFees:     data.AssessmentFees,
-          examFees:           data.ExamFees,
-          implementationDate: data.ImplementationDate,
-        });
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-    } catch (err) {
-      console.error("[ExamFeesView] handleEdit Error:", err);
-    }
+  const handleEdit = (item) => {
+
+    setSelectedData({
+      id: item.ID,
+      courseTypeID: String(item.CourseTypeID),
+      examTypeID: String(item.ExamTypeID),
+      boardFees: Number(item.BoardFees) === 0
+        ? ""
+        : String(item.BoardFees ?? ""),
+      assessmentFees: Number(item.AssessmentFees) === 0
+        ? ""
+        : String(item.AssessmentFees ?? ""),
+      examFees: Number(item.ExamFees ?? 0),
+      implementationDate: item.ImplementationDate ?? ""
+    });
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleUpdate = async () => {
     try {
-      const { courseTypeID, examTypeID, boardFees, assessmentFees, examFees, implementationDate } = selectedData;
+      const { id, courseTypeID, examTypeID, boardFees, assessmentFees, examFees, implementationDate } = selectedData;
 
       if (Number(boardFees) + Number(assessmentFees) !== Number(examFees)) {
         SwalHelper.error("Validation", "Board Fees + Assessment Fees must equal Exam Fees.");
@@ -343,20 +396,23 @@ const ExamFeesView = ({ color }) => {
       const ipAddress = await getDeviceIP();
 
       const formatDate = (date) => {
-        const d   = new Date(date);
+        const d = new Date(date);
         const pad = (n) => n.toString().padStart(2, "0");
         return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
       };
 
       const payload = {
-        courseTypeID:       Number(courseTypeID),
-        examTypeID:         Number(examTypeID),
-        boardFees:          Number(boardFees),
-        assessmentFees:     Number(assessmentFees),
-        examFees:           Number(examFees),
-        implementationDate: formatDate(implementationDate),
-        userLoginID:        userInfo?.UserLoginID || "admin",
-        ipAddress:          ipAddress || "127.0.0.1",
+        id: id,
+        courseTypeID: Number(courseTypeID),
+        examTypeID: Number(examTypeID),
+        boardFees: Number(boardFees),
+        assessmentFees: Number(assessmentFees),
+        examFees: Number(examFees),
+        implementationDate: implementationDate
+          ? formatDate(implementationDate)
+          : null,
+        userLoginID: userInfo?.UserLoginID || "admin",
+        ipAddress: ipAddress || "127.0.0.1",
       };
 
       const res = await agent.post(SaveExamFeesAPI, payload);
@@ -369,6 +425,12 @@ const ExamFeesView = ({ color }) => {
       }
     } catch (err) {
       console.error("[ExamFeesView] handleUpdate Error:", err);
+
+      SwalHelper.error(
+        "Error",
+        err.response?.data?.message ||
+        "Something went wrong while saving."
+      );
     }
   };
 
@@ -387,7 +449,7 @@ const ExamFeesView = ({ color }) => {
     if (column.key === "action") {
       return (
         <button
-          onClick={() => handleEdit(item.ID)}
+          onClick={() => handleEdit(item)}
           className="text-blue-600 hover:text-blue-800 p-1 transition-colors"
           title="Edit"
         >
@@ -415,55 +477,89 @@ const ExamFeesView = ({ color }) => {
                   label="Course Type"
                   options={courseTypeOptions}
                   value={selectedData.courseTypeID}
-                  onChange={(val) => setSelectedData({ ...selectedData, courseTypeID: Number(val) })}
+                  onChange={(val) =>
+                    setSelectedData(prev => ({
+                      ...prev,
+                      courseTypeID: String(val)
+                    }))
+                  }
                   required
                 />
+
                 <DropdownComponent
                   label="Exam Type"
                   options={examTypeOptions}
                   value={selectedData.examTypeID}
-                  onChange={(val) => setSelectedData({ ...selectedData, examTypeID: Number(val) })}
+                  onChange={(val) =>
+                    setSelectedData(prev => ({
+                      ...prev,
+                      examTypeID: String(val)
+                    }))
+                  }
                   required
                 />
                 <FormComponent
                   label="Implementation Date"
                   type="datetime-local"
-                  value={
-                    selectedData.implementationDate
-                      ? new Date(selectedData.implementationDate).toISOString().slice(0, 16)
-                      : ""
+                  value={formatDateTimeLocal(selectedData.implementationDate)}
+                  onChange={(val) =>
+                    setSelectedData({
+                      ...selectedData,
+                      implementationDate: val
+                    })
                   }
-                  onChange={(val) => setSelectedData({ ...selectedData, implementationDate: val })}
                   required
                 />
-                <FormComponent
-                  label="Board Fees"
-                  type="number"
-                  value={selectedData.boardFees}
-                  onChange={(val) => {
-                    const board = Number(val);
-                    setSelectedData({
-                      ...selectedData,
-                      boardFees: board,
-                      examFees:  board + Number(selectedData.assessmentFees || 0),
-                    });
-                  }}
-                  required
-                />
-                <FormComponent
-                  label="Assessment Fees"
-                  type="number"
-                  value={selectedData.assessmentFees}
-                  onChange={(val) => {
-                    const assessment = Number(val);
-                    setSelectedData({
-                      ...selectedData,
-                      assessmentFees: assessment,
-                      examFees:       Number(selectedData.boardFees || 0) + assessment,
-                    });
-                  }}
-                  required
-                />
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Board Fees <span className="text-red-500">*</span>
+                  </label>
+
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={selectedData.boardFees}
+                    onChange={(e) => {
+                      const board = e.target.value;
+
+                      if (!/^\d*$/.test(board)) return;
+
+                      setSelectedData(prev => ({
+                        ...prev,
+                        boardFees: board,
+                        examFees: Number(board || 0) +
+                          Number(prev.assessmentFees || 0)
+                      }));
+                    }}
+                    className="w-full border border-gray-300 rounded-md px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Assessment Fees <span className="text-red-500">*</span>
+                  </label>
+
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={selectedData.assessmentFees}
+                    onChange={(e) => {
+                      const assessment = e.target.value;
+
+                      if (!/^\d*$/.test(assessment)) return;
+
+                      setSelectedData(prev => ({
+                        ...prev,
+                        assessmentFees: assessment,
+                        examFees: Number(prev.boardFees || 0) +
+                          Number(assessment || 0)
+                      }));
+                    }}
+                    className="w-full border border-gray-300 rounded-md px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                    required
+                  />
+                </div>
                 <FormComponent
                   label="Exam Fees (auto)"
                   type="number"
@@ -513,12 +609,12 @@ const ExamFeesView = ({ color }) => {
 /*  Root — routes by UserTypeID       */
 /* ─────────────────────────────────── */
 const ExamFees = () => {
-  const { color }   = useContext(ThemeContext);
-   const {userInfo} = useAuth();
-  const userTypeID  = Number(userInfo?.UserTypeID || 0);
+  const { color } = useContext(ThemeContext);
+  const { userInfo } = useAuth();
+  const userTypeID = Number(userInfo?.UserTypeID || 0);
 
-  if (userTypeID === 10)  return <ExamFeesView color={color} />;
-  if (userTypeID === 61)  return <BatchView    color={color} />;
+  if (userTypeID === 10) return <ExamFeesView color={color} />;
+  if (userTypeID === 61) return <BatchView color={color} />;
 
   return (
     <div className="w-full p-4">

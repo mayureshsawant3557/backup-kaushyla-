@@ -10,6 +10,7 @@ import { GetInstituteIDByInstituteCode } from "../../../Endpoints_All/Base/Insti
 import { GetProposedCourseUnitDetailsForNationalTrade } from "../../../Endpoints_All/Institute/existinginstitute";
 import { useNavigate } from "react-router-dom";
 import { getDeviceIP } from "../../../utils/CommonHelper";
+import Loader from "../../formcomponent/Loader";
 
 const Courses = () => {
     const { color } = useContext(ThemeContext);
@@ -366,13 +367,9 @@ const Courses = () => {
 };
 
 
-    if (isLoading) {
-        return (
-            <div className="fixed inset-0 flex items-center justify-center bg-white/60 z-50">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-4 border-[#00c3f9]" />
-            </div>
-        );
-    }
+   if (isLoading) {
+    return <Loader />;
+}
 
     return (
         <div className="w-full p-4">

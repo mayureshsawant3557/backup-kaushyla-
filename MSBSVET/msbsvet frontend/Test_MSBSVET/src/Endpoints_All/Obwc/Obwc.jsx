@@ -27,3 +27,6 @@ export const DownloadPreCertificate = `${baseURL}/api/Obwc/DownloadPreCertificat
 export const DownloadResultSheet = `${baseURL}/api/Obwc/DownloadResultSheet`;
 export const DownloadDispatchSlip = `${baseURL}/api/Obwc/DownloadDispatchSlip`;
 export const DownloadCertificateSingle = `${baseURL}/api/Obwc/DownloadCertificateSingle`;
+
+
+

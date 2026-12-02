@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+﻿import { useState, useRef, useEffect } from "react";
 import { Search } from "lucide-react";
 
 const DropdownComponent = ({
@@ -11,7 +11,7 @@ const DropdownComponent = ({
     disabled,
     loading,
     isForFilterTable = false,
-    isMulti = false, // New prop
+    isMulti = false, // New prop    
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
@@ -59,10 +59,8 @@ const DropdownComponent = ({
         }
     };
 
-    const testId = label ? label.toLowerCase().replace(/\s+/g, '_') : undefined;
-
     return (
-        <div className="flex flex-col relative" ref={dropdownRef} data-testid={testId} data-value={value || ""}>
+        <div className="flex flex-col relative" ref={dropdownRef}>
             <label className="mb-1 text-sm font-medium text-gray-700">
                 {label} {required && <span className="text-red-500">*</span>}
             </label>
@@ -73,11 +71,13 @@ const DropdownComponent = ({
             >
                 <span className={`truncate ${isEmpty ? "text-gray-500" : ""}`}>
                     {displayValue || (label ? `Select ${label}` : "Select")}
+                    {/* {displayValue || `Select ${label}`} */}
                 </span>
             </div>
 
             {isOpen && (
                 <div className={`${isForFilterTable ? "w-full" : "absolute z-20 w-full"} mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 top-full overflow-y-auto`}>
+                {/* <div className={`${isForFilterTable ? "w-full" : "absolute z-20 w-full"} mt-1 bg-white border border-gray-300 rounded-md shadow-lg max-h-60 overflow-y-auto`}> */}
                     <div className="sticky top-0 p-2 bg-white border-b border-gray-200 flex items-center">
                         <Search className="h-4 w-4 text-gray-400 mr-2" />
                         <input

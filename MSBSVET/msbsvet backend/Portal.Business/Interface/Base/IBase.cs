@@ -3,6 +3,7 @@ using Portal.Entities.Base;
 
 //using AjaxControlToolkit;
 using Portal.Entities.Institute;
+using Portal.Entity;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -156,8 +157,28 @@ namespace Portal.Business.Interface.Base
         DataTable GetInspectionCommitteeByApplicantDate(DateTime applicantDate);
 
         //get master_course 
-        DataTable GetMasterCourseData(int CourseID, string CourseCode,int PageNumber, int PageSize);
-       // string SaveMasterCourse(MasterCourseEntity entity);
+        DataTable GetMasterCourseData(int CourseID, string CourseCode, int PageNumber, int PageSize);
+        // string SaveMasterCourse(MasterCourseEntity entity);
+        DataTable GetCanStaffProfileDetails(string ApplicationID);
+        // string SaveMasterCourse(MasterCourseEntity entity);
+
+        Task<ActivityAccessResult> CheckAccessAsync(
+       long userId,
+       string pageCode);
+
+        DataTable GetPublishedExamination();
+
+        DataTable GetPublishExaminationByInstituteID(long InstituteID);
+
+
+        GenerateCaptchaResponse GenerateCaptcha();
+
+        CaptchaResponse VerifyCaptcha(CaptchaRequest request);
+
+        CaptchaResponse ValidateCaptcha(CaptchaRequest request);
+
+        string BatchStatusUpdatetoAssesment(Int64 BatchID, string UserLoginID, string Ipaddress);
+
 
 
     }

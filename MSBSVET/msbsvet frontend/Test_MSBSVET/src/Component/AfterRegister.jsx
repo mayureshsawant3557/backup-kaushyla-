@@ -34,7 +34,7 @@ const AfterRegister = () => {
                     {/* Login Button */}
                     <div className="flex justify-center mt-8">
                         <a
-                            href="/React/Public/Home"
+                            href="/Public/Home"
                             className="bg-orange-600 hover:bg-orange-700 text-white font-bold py-3 px-8 rounded-md text-lg transition-colors duration-200 shadow-md"
                         >
                             Proceed to Login &gt;&gt;&gt;

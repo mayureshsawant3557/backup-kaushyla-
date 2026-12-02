@@ -1,11 +1,11 @@
 ﻿import React, { useContext, useState, useEffect } from 'react';
-import { FaArrowUp, FaPrint } from 'react-icons/fa'; 
-import { ThemeContext } from "../Context/ThemeContext"; 
-import { useTranslation } from "react-i18next"; 
+import { FaArrowUp, FaPrint } from 'react-icons/fa';
+import { ThemeContext } from "../Context/ThemeContext";
+import { useTranslation } from "react-i18next";
 
 const AboutBoard = () => {
-    const { color } = useContext(ThemeContext); 
-    const { t } = useTranslation(); 
+    const { color } = useContext(ThemeContext);
+    const { t } = useTranslation();
     const [scrollTop, setScrollTop] = useState(false);
 
     const handleScroll = () => {
@@ -24,7 +24,7 @@ const AboutBoard = () => {
     };
 
     const handlePrint = () => {
-        window.print(); 
+        window.print();
     };
 
     useEffect(() => {
@@ -36,6 +36,32 @@ const AboutBoard = () => {
 
     return (
         <div className="w-full p-6 relative print:static">
+            <style>
+                {`
+                @media print {
+                    body * {
+                        visibility: hidden;
+                    }
+
+                    #print-area,
+                    #print-area * {
+                        visibility: visible;
+                    }
+
+                    #print-area {
+                        position: absolute;
+                        left: 0;
+                        top: 0;
+                        width: 100%;
+                    }
+
+                    button,
+                    .print\\:hidden {
+                        display: none !important;
+                    }
+                }
+            `}
+            </style>
 
             <div className="flex justify-end mb-2 print:hidden">
                 <button
@@ -53,7 +79,7 @@ const AboutBoard = () => {
             <div id="print-area">
                 <fieldset className="bg-white p-4 rounded-lg shadow-lg border border-gray-300 mb-6">
                     <legend className={`flex ${color} items-center text-lg font-semibold text-white border-2 border-gray-300 p-2 rounded-md`}>
-                        <FaArrowUp className="mr-2 text-white" /> 
+                        <FaArrowUp className="mr-2 text-white" />
                         {t("About_Board")}
                     </legend>
 

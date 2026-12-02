@@ -26,13 +26,12 @@ import agent from "../../lib/api/agent";
 import OTPService from "../../Component/formcomponent/OTPService";
 import VerifiedIcon from "../../assets/VerifiedIcon.jpg";
 import NotVerifiedIcon from "../../assets/NotVerifiedIcon.jpg";
+import Captcha from "../../Component/base/Captcha.jsx";
 
 function SDIRegistrationPage() {
   const navigate = useNavigate();
   const securityRef = useRef();
   const captchaRef = useRef();
-
-
 
   const [registrationAllowed, setRegistrationAllowed] = useState(null);
 
@@ -45,8 +44,7 @@ function SDIRegistrationPage() {
   const [details, setDetails] = useState(null);
 
   const isModeSelected = !!mode;
-  useEffect(() => {
-  }, [details]);
+  useEffect(() => {}, [details]);
 
   const [showStaffNotFound, setShowStaffNotFound] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
@@ -94,7 +92,6 @@ function SDIRegistrationPage() {
   });
   const [promotingOrgLocation, setPromotingOrgLocation] = useState(null);
 
-
   useEffect(() => {
     const checkRegistrationStarted = async (UserTypeID) => {
       try {
@@ -116,7 +113,7 @@ function SDIRegistrationPage() {
           confirmButtonColor: "#3085d6",
           allowOutsideClick: false,
         }).then(() => {
-          navigate("/react");
+          navigate("/");
         });
       } catch (error) {
         setRegistrationAllowed(false);
@@ -128,7 +125,7 @@ function SDIRegistrationPage() {
           confirmButtonColor: "#3085d6",
           allowOutsideClick: false,
         }).then(() => {
-          navigate("/react");
+          navigate("/");
         });
       }
     };
@@ -143,8 +140,7 @@ function SDIRegistrationPage() {
         if (response?.data?.Status === "Success") {
           setIgnoreWords(response.data.Data || []);
         }
-      } catch (error) {
-      }
+      } catch (error) {}
     };
 
     fetchIgnoreWords();
@@ -206,13 +202,13 @@ function SDIRegistrationPage() {
       "</div>";
 
     Swal.fire({
-      title: 'Important Notice',
+      title: "Important Notice",
       html: noticeHtml,
-      icon: 'info',
-      confirmButtonText: 'OK',
-      confirmButtonColor: '#3085d6',
+      icon: "info",
+      confirmButtonText: "OK",
+      confirmButtonColor: "#3085d6",
       allowOutsideClick: false,
-      width: '42rem'
+      width: "42rem",
     });
   }, [registrationAllowed]);
 
@@ -220,58 +216,67 @@ function SDIRegistrationPage() {
   //   setForm((prev) => ({ ...prev, [field]: value }));
   // };
 
-  const validateAndSubmit = () => {
+  const validateAndSubmit = async () => {
     let errors = [];
 
     // ---------------- BASIC FORM VALIDATION ----------------
 
-    if (!mode)
+    if (!mode) {
       errors.push(
         "Please Select Existing Training Institute or New Training Institute Status.",
       );
+    }
 
-    if (!instituteEntity.ApplicationFor)
+    if (!instituteEntity.ApplicationFor) {
       errors.push("Please Select Application Type.");
+    }
 
     if (mode === "new" && !instituteEntity.InstituteName?.trim()) {
       errors.push("Please Enter Proposed Institute Name.");
     }
 
-    if (!instituteEntity.PromotingOrganisationID)
+    if (!instituteEntity.PromotingOrganisationID) {
       errors.push("Please Enter Promoting Organization Profile ID.");
-
-    if (mode === "new") {
-      if (!instituteEntity.PromotingOrgType)
-        errors.push("Please Select Type of Promoting Organisation.");
-
-      if (!instituteEntity.AuthorizedPersonForPromotingOrganisationFirstName)
-        errors.push("Please Enter First Name.");
-
-      if (!instituteEntity.AuthorizedPersonForPromotingOrganisationMobileNo1)
-        errors.push("Please Enter Primary Mobile Number.");
     }
 
-    if (!instituteEntity.AuthorizedPersonFirstName)
-      errors.push("Please Enter First Name.");
+    if (mode === "new") {
+      if (!instituteEntity.PromotingOrgType) {
+        errors.push("Please Select Type of Promoting Organisation.");
+      }
 
-    if (!instituteEntity.AuthorizedPersonMobileNo1)
+      if (!instituteEntity.AuthorizedPersonForPromotingOrganisationFirstName) {
+        errors.push("Please Enter First Name.");
+      }
+
+      if (!instituteEntity.AuthorizedPersonForPromotingOrganisationMobileNo1) {
+        errors.push("Please Enter Primary Mobile Number.");
+      }
+    }
+
+    if (!instituteEntity.AuthorizedPersonFirstName) {
+      errors.push("Please Enter First Name.");
+    }
+
+    if (!instituteEntity.AuthorizedPersonMobileNo1) {
       errors.push("Please Enter Primary Mobile Number.");
+    }
 
     // ---------------- SECURITY VALIDATION ----------------
 
     const securityResult = securityRef.current?.validateSecurity();
 
     if (!securityResult?.isValid) {
-      const securityErrors = Object.values(securityResult.errors);
+      const securityErrors = Object.values(securityResult?.errors || {});
       errors = [...errors, ...securityErrors];
     }
 
     // ---------------- CAPTCHA VALIDATION ----------------
 
-    const isCaptchaValid = captchaRef.current?.validate();
+    const isCaptchaValid = await captchaRef.current?.validate();
 
     if (!isCaptchaValid) {
       errors.push("Incorrect Captcha entered.");
+      captchaRef.current?.refresh();
     }
 
     // ---------------- FINAL CHECK ----------------
@@ -379,32 +384,37 @@ function SDIRegistrationPage() {
            style="width:45px;height:45px;" />
     </div>
 
-    ${!allVerified
-          ? `
+    ${
+      !allVerified
+        ? `
         <div style="color:red;
                     font-size:18px;
                     text-align:center;
                     margin-top:25px;
                     line-height:1.8;">
-          ${!isInstituteVerified
-            ? `Existing Institute is Not Verified. Complete Institute Verification Process and then apply. Read User Manual for Institute for more details.<br/><br/>`
-            : ""
+          ${
+            !isInstituteVerified
+              ? `Existing Institute is Not Verified. Complete Institute Verification Process and then apply. Read User Manual for Institute for more details.<br/><br/>`
+              : ""
           }
-          ${!isOrgMapped
-            ? `Promoting Organization for this Training Institute is not Mapped. Update Affiliated Institute/s Page through Promoting Organization Login. Read Promoting Organization User Manual for more details.<br/><br/>`
-            : ""
+          ${
+            !isOrgMapped
+              ? `Promoting Organization for this Training Institute is not Mapped. Update Affiliated Institute/s Page through Promoting Organization Login. Read Promoting Organization User Manual for more details.<br/><br/>`
+              : ""
           }
-          ${isOrgMapped && !isOrgVerified
-            ? `Promoting Organization is Not Verified. Complete the Verification Process and then apply. Read Promoting Organization User Manual for more details.<br/><br/>`
-            : ""
+          ${
+            isOrgMapped && !isOrgVerified
+              ? `Promoting Organization is Not Verified. Complete the Verification Process and then apply. Read Promoting Organization User Manual for more details.<br/><br/>`
+              : ""
           }
-          ${!isRepVerified
-            ? `Authorized Representative is Not Verified. Complete the Verification Process and then apply. Read Promoting Organization User Manual for more details.`
-            : ""
+          ${
+            !isRepVerified
+              ? `Authorized Representative is Not Verified. Complete the Verification Process and then apply. Read Promoting Organization User Manual for more details.`
+              : ""
           }
         </div>
       `
-          : `
+        : `
         <div style="text-align:center;margin-top:35px;">
           <button id="applyBtn"
                   style="background:#2e8b57;
@@ -418,10 +428,11 @@ function SDIRegistrationPage() {
           </button>
         </div>
       `
-        }
+    }
 
-   ${!allVerified
-          ? `
+   ${
+     !allVerified
+       ? `
     <div style="text-align:center;margin-top:25px;">
       <button id="closeBtn2"
               style="background:#2e8b57;
@@ -435,8 +446,8 @@ function SDIRegistrationPage() {
       </button>
     </div>
   `
-          : ""
-        }
+       : ""
+   }
 
 
   </div>
@@ -461,7 +472,6 @@ function SDIRegistrationPage() {
             Swal.close();
 
             const d = data.originalData;
-
 
             setDetails(d);
 
@@ -555,7 +565,6 @@ function SDIRegistrationPage() {
 
       const instituteArray = existResponse.data?.Data;
 
-
       SwalHelper.close();
 
       if (!instituteArray || instituteArray.length === 0) {
@@ -602,8 +611,7 @@ function SDIRegistrationPage() {
         "Draft Saved",
         response?.data?.Message || "Draft Saved Successfully",
       );
-    } catch (error) {
-    }
+    } catch (error) {}
   };
 
   //  Submit
@@ -611,8 +619,6 @@ function SDIRegistrationPage() {
   const submitInstituteRegistration = async () => {
     const securityDetails = securityRef.current?.getSecurityDetails();
     const locationSource = details || promotingOrgLocation;
-
-    
 
     // console.log(
     //   "InstituteID:",
@@ -643,17 +649,17 @@ function SDIRegistrationPage() {
 
       const ip = await getDeviceIP();
       const promotingTypeMap = {
-        'SOCIETY': 1,
-        'TRUST': 2,
-        'COMPANY': 3,
-        'PROPRIETORSHIP': 4,
-        'PARTNERSHIP': 5,
-        'GOVERNMENTOFINDIA': 6,
-        'GOVERNMENTOFINDIAUNDERTAKING': 7,
-        'GOVERNMENTOFMAHARASHTRA': 8,
-        'GOVERNMENTOFMAHARASHTRAUNDERTAKING': 9,
-        'UNIVERSITY': 10,
-        'OTHER(SPECIFY)': 11,
+        SOCIETY: 1,
+        TRUST: 2,
+        COMPANY: 3,
+        PROPRIETORSHIP: 4,
+        PARTNERSHIP: 5,
+        GOVERNMENTOFINDIA: 6,
+        GOVERNMENTOFINDIAUNDERTAKING: 7,
+        GOVERNMENTOFMAHARASHTRA: 8,
+        GOVERNMENTOFMAHARASHTRAUNDERTAKING: 9,
+        UNIVERSITY: 10,
+        "OTHER(SPECIFY)": 11,
       };
       const formatDate = (dateStr) => {
         if (!dateStr) return null;
@@ -671,7 +677,7 @@ function SDIRegistrationPage() {
 
         promotingOrgType:
           promotingTypeMap[
-          instituteEntity.PromotingOrgType || details?.PromotingType
+            instituteEntity.PromotingOrgType || details?.PromotingType
           ] || 0,
 
         promotingOrganisationID: Number(
@@ -733,7 +739,7 @@ function SDIRegistrationPage() {
 
         authorizedPersonForPromotingOrganisationDOB: formatDate(
           instituteEntity.AuthorizedPersonForPromotingOrganisationDOB ||
-          instituteEntity.AuthorizedPersonDOB,
+            instituteEntity.AuthorizedPersonDOB,
         ),
 
         authorizedPersonForPromotingOrganisationAadharNo:
@@ -759,8 +765,10 @@ function SDIRegistrationPage() {
         // talukaID: details?.CollegeTalukaID || 0,
         // ddlCity: details?.CITYID || 0,
         stateID: locationSource?.CollegeStateID || locationSource?.stateID || 0,
-        districtID: locationSource?.CollegeDistrictID || locationSource?.districtID || 0,
-        talukaID: locationSource?.CollegeTalukaID || locationSource?.talukaID || 0,
+        districtID:
+          locationSource?.CollegeDistrictID || locationSource?.districtID || 0,
+        talukaID:
+          locationSource?.CollegeTalukaID || locationSource?.talukaID || 0,
         ddlCity: locationSource?.CITYID || locationSource?.cityID || 0,
         otherCity: "",
 
@@ -795,17 +803,15 @@ function SDIRegistrationPage() {
         pageCode: "InstituteRegistration",
       };
 
-
-
       const response = await agent.post(SubmitInstituteRegistration, payload);
 
-
       const generatedLoginId = response?.data?.Data;
-
 
       SwalHelper.close();
 
       if (response?.data?.Status !== "Success") {
+        captchaRef.current?.refresh();
+
         SwalHelper.error(
           "Registration Failed",
           response?.data?.Message || "Something went wrong",
@@ -823,6 +829,8 @@ function SDIRegistrationPage() {
       });
     } catch (error) {
       SwalHelper.close();
+
+      captchaRef.current?.refresh();
 
       SwalHelper.error("Error", error?.response?.data || "Registration failed");
     }
@@ -906,8 +914,15 @@ function SDIRegistrationPage() {
       </div>
 
       <div className="m-8 p-6 space-y-6">
-        <div className="flex justify-center">
-          <CaptchaComponent ref={captchaRef} />
+        <div className="flex justify-center items-center w-full">
+          <div className="w-fit max-w-full">
+            <Captcha
+              ref={captchaRef}
+              caseSensitive={true}
+              required
+              type="alphanumeric"
+            />
+          </div>
         </div>
 
         <div className="flex gap-4 justify-center">

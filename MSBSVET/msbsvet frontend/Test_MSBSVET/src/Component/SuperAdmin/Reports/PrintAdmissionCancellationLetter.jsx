@@ -196,7 +196,7 @@ const PrintAdmissionCancellationLetter = ({ data }) => {
         </tr>
         <tr>
           <td style={{ textAlign: 'right' }}>Date Of Birth (DD/MM/YYYY):</td>
-          <td><span className="labelFont">{formatDate(data?.dob)}</span></td>
+          <td><span className="labelFont">{data?.dob}</span></td>
         </tr>
         <tr>
           <td style={{ textAlign: 'right' }}>Aadhaar Number:</td>
@@ -401,7 +401,7 @@ const SignatureTable = () => (
         <tr>
           <th style={{ width: '20%', textAlign: 'center' }}>&nbsp;</th>
           <th style={{ width: '40%', textAlign: 'center' }}>Admission Authority</th>
-          <th style={{ width: '40%', textAlign: 'center' }}>Admitted Candidate</th>
+          <th style={{ width: '40%', textAlign: 'center' }}>Cancelled Candidate</th>
         </tr>
         <tr>
           <td style={{ textAlign: 'center', padding: '8px', fontWeight: 'bold' }}>

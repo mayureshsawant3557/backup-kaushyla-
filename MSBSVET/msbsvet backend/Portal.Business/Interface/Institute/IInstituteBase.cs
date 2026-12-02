@@ -34,7 +34,7 @@ namespace Portal.Business.Interface.Institute
         List<SucessStoryEntity> GetSuccessStoryByInstituteID(Int64 InstituteID);
         List<SucessStoryEntity> GetPublishedSuccessStory();
         List<SucessStoryEntity> GetAllSuccessStory();
-        List<SucessStoryEntity> SearchSuccessStory(Int32 DistrictID, Int32 SectorID, Int64 InstituteID, Int64 CoureseID, Int16 PublishStatus);
+        List<SucessStoryEntity> SearchSuccessStory(int DistrictID, int  SectorID, long InstituteID, long CoureseID, short PublishStatus, int  CategoriesID);
 
 
         //DataTable GetDPDCDetailsByCollegeRegNo(string CollegeRegistrationNo);
@@ -157,7 +157,9 @@ namespace Portal.Business.Interface.Institute
         int? districtID,
         int? talukaID,
         string Status,
-        int? RegionID
+        int? RegionID,
+        int? ManagementTypeID
+
     );
         DataTable GetInstitute_PromoterTypeByInstituteID(long instituteId, int managementType);
         // dashboard for LOI approved institutes
@@ -254,8 +256,9 @@ namespace Portal.Business.Interface.Institute
 
         DataTable SecretaryDVETOInstituteStatus(int DistrictID, int TalukaID, int RegionID, string FormStatus, long InstituteID, int ResultTypeID, long userID = -1);
 
+        DataTable GetRejectedPageChangeTracking(long? InstituteID = null);
 
-        
+
         List<ApprovalOrderSummaryEntity> GetApprovalOrdersByYear(int Year);
         List<CourseApprovalOrderDetailEntity> SaveCourseApprovalOrder(SaveCourseApprovalOrderEntity entity);
         List<CourseDetailsWithApprovalOrderEntity> GetCourseDetailsWithApprovalOrder(long CollegeID, string IpAddress);
@@ -286,5 +289,6 @@ namespace Portal.Business.Interface.Institute
         DataTable GetNewBatchDetails( Int64 InstituteID,Int64 CourseID,int ShiftID,int UnitNo);
         string SaveBatchDetails(BatchDetailsEntity entity);
 
+        DataTable CheckSuccessStoryDuplicateCategory(string CandidateProfileID, Int32 CategoriesID, Int64 ID);
     }
 }

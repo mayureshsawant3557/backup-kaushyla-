@@ -17,7 +17,7 @@ const ALL_OPTION = { value: "-1", label: "All" };
 const STATUS_OPTIONS = [
     { value: "A", label: "All" },
     { value: "V", label: "Approved" },
-    { value: "S", label: "Unapproved" }, // ✅ FIX
+    { value: "L", label: "Unapproved" }, // ✅ FIX
     { value: "R", label: "Rejected" },
 ];
 
@@ -293,7 +293,7 @@ const InstituteSearch = () => {
     const navigateToPrint = (row) => {
         const instituteId = row.InstituteID;
 
-        const url = `/React/InstituteDetailsPrint?instituteId=${instituteId}&courseCode=0`;
+        const url = `/InstituteDetailsPrint?instituteId=${instituteId}&courseCode=0`;
 
         window.open(
             url,

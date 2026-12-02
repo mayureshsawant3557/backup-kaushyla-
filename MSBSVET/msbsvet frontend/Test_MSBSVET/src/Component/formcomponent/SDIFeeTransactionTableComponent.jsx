@@ -184,7 +184,7 @@ const TransactionDetailsPage = ({ instituteID, userTypeID, fromSignedVerificatio
         const top = (window.screen.height - popupHeight) / 2;
 
         const popup = window.open(
-            `${window.location.origin}/React/InstOnlineReceipt?TransactionID=${transactionId}`,
+            `${window.location.origin}/InstOnlineReceipt?TransactionID=${transactionId}`,
             "ReceiptWindow",
             `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
         );

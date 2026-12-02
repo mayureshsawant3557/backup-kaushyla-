@@ -34,7 +34,7 @@ export default function MasterVCApplication() {
   useEffect(() => {
     const user = JSON.parse(sessionStorage.getItem("userInfoAll"));
     if (!user || Number(user.UserTypeID) !== 11) {
-      window.location.href = "http://localhost:5173/react";
+      window.location.href = `${window.location.origin}`;
     }
   }, []);
 
@@ -281,7 +281,7 @@ export default function MasterVCApplication() {
 
           <button
             type="button"
-            onClick={() => { window.location.href = "http://localhost:5173/react"; }}
+            onClick={() => { window.location.href = `${window.location.origin}`; }}
             title="Close"
             className="group flex items-center gap-2 pl-2 pr-4 py-2 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-300 text-slate-700 text-xs font-semibold rounded-full transition-all shadow-sm hover:shadow-md active:scale-95"
           >

@@ -2,11 +2,17 @@ import { useState, useEffect } from "react";
 import agent from '../../../lib/api/agent';
 import DropdownComponent from "../../formcomponent/DropdownComponent";
 import FormComponent from "../../formcomponent/FormComponent";
-import { Edit, Trash2, X } from "lucide-react";
+import { Edit, Trash2, X, FileSpreadsheet, } from "lucide-react";
+import Editor from "@monaco-editor/react";
+import { format } from "sql-formatter";
+import { AlignLeft } from "lucide-react";
 import Swal from 'sweetalert2';
 import { GetTableViewList, GetColumnList, GetReportList, GetReport, SaveReport, DeleteReport } from '../../../Endpoints_All/Administration/admin.jsx';
 import { getDeviceIP } from "../../../utils/CommonHelper.jsx";
+import FilteredTableComponent from "../../formcomponent/FilteredTableComponent.jsx";
 const ReportsManagement = () => {
+
+    const [ipAddress, setIpAddress] = useState("");
     const [formData, setFormData] = useState({
         ReportID: 0,
         ReportName: "",
@@ -23,7 +29,6 @@ const ReportsManagement = () => {
     const [isEditing, setIsEditing] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [errors, setErrors] = useState({});
-    const [ipAddress, setIpAddress] = useState("");
 
 
     // Fetch table/view list on component mount
@@ -41,12 +46,12 @@ const ReportsManagement = () => {
     }, [selectedTableView]);
 
     const fetchIP = async () => {
-    try {
-        const ip = await getDeviceIP();
-        setIpAddress(ip);
-    } catch (err) {
-        console.error("Failed to get IP:", err);
-    }
+        try {
+            const ip = await getDeviceIP();
+            setIpAddress(ip);
+        } catch (err) {
+            console.error("Failed to get IP:", err);
+        }
     };
 
     const fetchTableViewList = async () => {
@@ -234,162 +239,260 @@ const ReportsManagement = () => {
     };
 
     return (
-        <div className="mx-auto w-full rounded-lg bg-white p-6 shadow-md">
+        <div className="mx-auto w-full rounded-lg bg-white p-2 shadow-md">
             {/* Header */}
-            <div className="mb-4">
-                <button className="rounded-md bg-gray-500 px-4 py-2 text-white">
-                    Manage Reports
-                </button>
-            </div>
+            <fieldset className="mt-6 w-full min-w-0 rounded-md border border-gray-300 bg-white px-4 pb-5 pt-3 shadow-sm md:px-5">
+                    <legend className="ml-4 rounded-md border-2 border-gray-300 bg-[#08265f] px-4 py-2 text-base font-semibold text-white">
+                        Manage Reports
+                </legend>
 
-            {/* Add/Edit Report Form */}
-            <div className="mb-6 rounded-lg border p-4">
-                <h2 className="mb-4 text-lg font-semibold">Add / Edit Report</h2>
+                {/* Add/Edit Report Form */}
+                <div className="mb-6 rounded-lg border p-4">
+                    <h2 className="mb-4 text-lg font-semibold">Add / Edit Report</h2>
 
-                <div className="grid grid-cols-2 gap-4">
-                    <FormComponent
-                        label="Report Name"
-                        value={formData.ReportName}
-                        onChange={(value) => handleChange("ReportName", value)}
-                        error={errors.ReportName}
-                        required
-                    />
+                    <div className="grid grid-cols-1 gap-4">
+                        <div className="w-full md:max-w-2xl">
+                            <FormComponent
+                                label="Report Name"
+                                value={formData.ReportName}
+                                onChange={(value) => handleChange("ReportName", value)}
+                                error={errors.ReportName}
+                                required
+                            />
+                        </div>
+                    </div>
+                    <div className="mt-4 w-full">
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+                            <label className="block text-sm font-medium text-gray-700">
+                                Report Query <span className="text-red-500">*</span>
+                            </label>
 
-                    <DropdownComponent
-                        label="Select Table / View"
-                        options={formatOptions(tableViewOptions)}
-                        value={selectedTableView}
-                        onChange={handleTableViewChange}
-                        placeholder="Select"
-                    />
-                </div>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    try {
+                                        if (!formData.ReportQuery.trim()) {
+                                            Swal.fire("Info", "Enter a SQL query first.", "info");
+                                            return;
+                                        }
 
-                <div className="mt-4 grid grid-cols-12 gap-4">
-                    <div className="col-span-8">
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Report Query <span className="text-red-500">*</span>
-                        </label>
-                        <textarea
-                            className="w-full h-64 p-3 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
-                            value={formData.ReportQuery}
-                            onChange={(e) => handleChange("ReportQuery", e.target.value)}
-                            placeholder="Enter your SQL query here..."
-                        />
+                                        const formattedQuery = format(formData.ReportQuery, {
+                                            language: "transactsql",
+                                            tabWidth: 4,
+                                            keywordCase: "upper",
+                                        });
+
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            ReportQuery: formattedQuery,
+                                        }));
+                                    } catch {
+                                        Swal.fire("Error", "Unable to format SQL query.", "error");
+                                    }
+                                }}
+                                className="inline-flex items-center gap-2 rounded-md border border-blue-600 px-3 py-1.5 text-sm text-blue-600 hover:bg-blue-600 hover:text-white"
+                            >
+                                <AlignLeft size={16} />
+                                Format SQL
+                            </button>
+                        </div>
+
+                        <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-[7fr_3fr]">
+                            {/* SQL editor: 70% */}
+                            <div className="min-w-0 overflow-hidden rounded-md border border-gray-300">
+                                <Editor
+                                    height="300px"
+                                    language="sql"
+                                    theme="vs"
+                                    value={formData.ReportQuery}
+                                    onChange={(value) =>
+                                        handleChange("ReportQuery", value ?? "")
+                                    }
+                                    options={{
+                                        minimap: { enabled: false },
+                                        lineNumbers: "on",
+                                        scrollBeyondLastLine: false,
+                                        automaticLayout: true,
+                                        wordWrap: "on",
+                                        fontSize: 13,
+                                        tabSize: 4,
+                                        padding: { top: 10, bottom: 10 },
+                                    }}
+                                />
+                            </div>
+
+                            {/* Empty panel: 30% */}
+                            <div className="h-[300px] min-w-0 rounded-md border border-gray-300 bg-white" />
+                        </div>
+
                         {errors.ReportQuery && (
-                            <p className="mt-1 text-sm text-red-600">{errors.ReportQuery}</p>
+                            <p className="mt-1 text-sm text-red-600">
+                                {errors.ReportQuery}
+                            </p>
                         )}
                     </div>
 
-                    <div className="col-span-4">
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Available Columns
-                        </label>
-                        <div className="h-64 overflow-y-auto border border-gray-300 rounded-md p-2">
-                            {columnsList.length > 0 ? (
-                                columnsList.map((column, index) => (
-                                    <div
-                                        key={index}
-                                        className="p-2 hover:bg-blue-50 cursor-pointer border-b border-gray-100"
-                                        onClick={() => handleColumnClick(column.name)}
-                                    >
-                                        {column.name}
-                                    </div>
-                                ))
-                            ) : (
-                                <div className="p-4 text-center text-gray-500">
-                                    {selectedTableView ? 'Loading columns...' : 'Select a table/view to see columns'}
-                                </div>
-                            )}
-                        </div>
+                    <div className="mt-4 flex justify-center space-x-4">
+                        <button
+                            type="button"
+                            onClick={handleSave}
+                            disabled={isLoading}
+                            className="rounded-md bg-green-500 px-4 py-2 text-white hover:bg-green-600 disabled:opacity-50"
+                        >
+                            {isLoading ? 'Saving...' : 'Save'}
+                        </button>
+
+                        {isEditing && (
+                            <button
+                                type="button"
+                                onClick={handleReset}
+                                className="rounded-md bg-red-500 px-4 py-2 text-white hover:bg-red-600 flex items-center gap-2"
+                            >
+                                <X size={16} />
+                                Cancel
+                            </button>
+                        )}
                     </div>
                 </div>
 
-                <div className="mt-4 flex justify-center space-x-4">
-                    <button
-                        type="button"
-                        onClick={handleSave}
-                        disabled={isLoading}
-                        className="rounded-md bg-green-500 px-4 py-2 text-white hover:bg-green-600 disabled:opacity-50"
-                    >
-                        {isLoading ? 'Saving...' : 'Save'}
-                    </button>
+                {/* Report List */}
+                <fieldset className="mt-6 w-full min-w-0 rounded-md border border-gray-300 bg-white px-4 pb-5 pt-3 shadow-sm md:px-5">
+                    <legend className="ml-4 rounded-md border-2 border-gray-300 bg-[#08265f] px-4 py-2 text-base font-semibold text-white">
+                        Report List
+                    </legend>
 
-                    {isEditing && (
-                        <button
-                            type="button"
-                            onClick={handleReset}
-                            className="rounded-md bg-gray-500 px-4 py-2 text-white hover:bg-gray-600 flex items-center gap-2"
-                        >
-                            <X size={16} />
-                            Cancel
-                        </button>
-                    )}
-                </div>
-            </div>
+                    <div className="mt-3 w-full min-w-0">
+                        {/* <div className="mb-4 flex justify-end">
+                        <span className="text-sm text-gray-500">
+                            {reportsList.length} report(s)
+                        </span>
+                    </div> */}
 
-            {/* Report List Table */}
-            <div className="rounded-lg border p-4">
-                <h2 className="mb-4 text-lg font-semibold">Report List</h2>
+                        <div className="w-full min-w-0">
+                            <FilteredTableComponent
+                                data={reportsList}
+                                loading={isLoading}
+                                columns={[
+                                    {
+                                        key: "SrNo",
+                                        header: "Sr. No.",
+                                        width: "80px",
+                                        sortable: false,
+                                        className: "text-center",
+                                        headerClassName: "text-center",
+                                    },
+                                    {
+                                        key: "ReportName",
+                                        header: "Report Name",
+                                        width: "65%",
+                                        className: "text-left",
+                                        headerClassName: "text-left",
+                                    },
+                                    {
+                                        key: "Excel",
+                                        header: "Excel",
+                                        width: "100px",
+                                        sortable: false,
+                                          className: "text-center",
+                                        headerClassName: "text-center",
+                                    },
+                                    {
+                                        key: "Edit",
+                                        header: "Edit",
+                                        width: "100px",
+                                        sortable: false,
+                                         className: "text-center",
+                                        headerClassName: "text-center",
+                                    },
+                                    {
+                                        key: "Delete",
+                                        header: "Delete",
+                                        width: "100px",
+                                        sortable: false,
+                                         className: "text-center",
+                                        headerClassName: "text-center",
+                                    },
+                                ]}
+                                searchable={true}
+                                sortable={true}
+                                exportable={true}
+                                showSearch={true}
+                                showExport={true}
+                                showExcel={true}
+                                showPDF={true}
+                                paginate={true}
+                                defaultRowsPerPage={10}
+                                minTableWidth="100%"
+                                exportFileName="Report_List"
+                                emptyStateMessage="No Reports Found"
+                                filterColumns={["ReportName"]}
+                                renderCell={(report, column) => {
+                                    if (column.key === "SrNo") {
+                                        return (
+                                            reportsList.findIndex(
+                                                (item) => item.ReportID === report.ReportID
+                                            ) + 1
+                                        );
+                                    }
 
-                <div className="overflow-x-auto">
-                    <table className="min-w-full bg-white border border-gray-300">
-                        <thead className="bg-gray-100">
-                            <tr>
-                                <th className="py-2 px-4 border-b text-center text-sm font-medium text-gray-700">Sr. No.</th>
-                                <th className="py-2 px-4 border-b text-center text-sm font-medium text-gray-700">Report Name</th>
-                                <th className="py-2 px-4 border-b text-center text-sm font-medium text-gray-700">Excel</th>
-                                <th className="py-2 px-4 border-b text-center text-sm font-medium text-gray-700">Edit</th>
-                                <th className="py-2 px-4 border-b text-center text-sm font-medium text-gray-700">Delete</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {reportsList.map((report, index) => (
-                                <tr key={report.ReportID} className="hover:bg-gray-50">
-                                    <td className="py-2 px-4 border-b text-center text-sm text-gray-700">{index + 1}</td>
-                                    <td className="py-2 px-4 border-b text-center text-sm text-gray-700">{report.ReportName}</td>
-                                    <td className="py-2 px-4 border-b text-center">
-                                        <button
-                                            className="text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 p-1 rounded"
-                                            title="Export to Excel"
-                                        >
+                                    if (column.key === "Excel") {
+                                        if (!report.HasData) {
+                                            return null;
+                                        }
 
-                                        </button>
-                                    </td>
-                                    <td className="py-2 px-4 border-b text-center">
-                                        <button
-                                            className="text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 p-1 rounded"
-                                            onClick={() => handleEdit(report.ReportID)}
-                                            title="Edit"
-                                            disabled={isLoading}
-                                        >
-                                            <Edit size={16} />
-                                        </button>
-                                    </td>
-                                    <td className="py-2 px-4 border-b text-center">
-                                        <button
-                                            className="text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 p-1 rounded"
-                                            onClick={() => handleDelete(report.ReportID)}
-                                            title="Delete"
-                                            disabled={isLoading}
-                                        >
-                                            <Trash2 size={16} />
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                            {reportsList.length === 0 && (
-                                <tr>
-                                    <td colSpan="5" className="py-4 text-center text-gray-500">
-                                        No reports found
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
+                                        return (
+                                            <button
+                                                type="button"
+                                                title="Export to Excel"
+                                                className="rounded p-1 text-green-600 hover:bg-green-50"
+                                                onClick={() => handleExcel(report)}
+                                            >
+                                                <FileSpreadsheet size={18} />
+                                            </button>
+                                        );
+                                    }
+
+                                    if (column.key === "Edit") {
+                                        return (
+                                            <button
+                                                type="button"
+                                                title="Edit report"
+                                                className="rounded p-1 text-blue-600 hover:bg-blue-50"
+                                                onClick={() => handleEdit(report.ReportID)}
+                                                disabled={isLoading}
+                                            >
+                                                <Edit size={18} />
+                                            </button>
+                                        );
+                                    }
+
+                                    if (column.key === "Delete") {
+                                        return (
+                                            <button
+                                                type="button"
+                                                title="Delete report"
+                                                className="rounded p-1 text-red-600 hover:bg-red-50"
+                                                onClick={() => handleDelete(report.ReportID)}
+                                                disabled={isLoading}
+                                            >
+                                                <Trash2 size={18} />
+                                            </button>
+                                        );
+                                    }
+
+                                    return report[column.key] ?? "-";
+                                }}
+                            />
+                        </div>
+                    </div>
+                </fieldset>
+
+
+      
+           </fieldset>  
+           </div>
     );
 };
+
 
 export default ReportsManagement;

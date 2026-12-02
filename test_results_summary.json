@@ -1,0 +1,168 @@
+{
+  "health": {
+    "OCR (8000)": {
+      "status_code": 200,
+      "latency_ms": 2073.37,
+      "data": {
+        "status": "ok",
+        "service": "OCR Verification API",
+        "ocr_engine": "PaddleOCR",
+        "supported_documents": [
+          "aadhaar",
+          "pan",
+          "gr_certificate",
+          "registration_certificate"
+        ]
+      }
+    },
+    "Chatbot (8005)": {
+      "status_code": 200,
+      "latency_ms": 2047.09,
+      "data": {
+        "status": "ok",
+        "message": "Kaushalya AI - MSBSVET Assistant is running",
+        "version": "2.0.0",
+        "models": {
+          "embedding": "models/gemini-embedding-001",
+          "llm": "gemini-2.5-flash-lite"
+        },
+        "chroma_documents": 1304
+      }
+    },
+    "TTS (8006)": {
+      "status_code": 200,
+      "latency_ms": 2070.86,
+      "data": {
+        "status": "ok",
+        "device": "cuda:0",
+        "dtype": "torch.float16",
+        "gpu_name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+        "auth_enabled": false,
+        "engines": {
+          "somya": {
+            "available": true,
+            "model": "mradermacher/Somya-IndicTTS-GGUF",
+            "quantization": "Q4_K_M",
+            "running": true
+          },
+          "parler": {
+            "available": true,
+            "model": "ai4bharat/indic-parler-tts",
+            "loaded": false
+          }
+        },
+        "languages_supported": [
+          "mr",
+          "hi",
+          "en"
+        ]
+      }
+    },
+    "Somya GGUF (8008)": {
+      "status_code": 200,
+      "latency_ms": 2051.54,
+      "data": {
+        "status": "ok"
+      }
+    }
+  },
+  "gateway_chat": {
+    "English Course Inquiry": {
+      "status_code": 200,
+      "latency_ms": 3053.79,
+      "intent": "COURSE",
+      "language": "en",
+      "answer_preview": "## 2. Popular Engineering Trades / प्रमुख अभियांत्रिकी व्यवसाय...",
+      "courses_count": 5,
+      "actions_count": 1,
+      "quick_replies_count": 3
+    },
+    "Marathi Course Inquiry": {
+      "status_code": 200,
+      "latency_ms": 898.53,
+      "intent": "DOCUMENTS",
+      "language": "mr",
+      "answer_preview": "MSBSVET नोंदणीसाठी खालील अधिकृत कागदपत्रे आवश्यक आहेत:\n\n1. रंगीत पासपोर्ट फोटो (...",
+      "courses_count": 0,
+      "actions_count": 0,
+      "quick_replies_count": 0
+    },
+    "Hinglish/Context Inquiry": {
+      "status_code": 200,
+      "latency_ms": 821.33,
+      "intent": "FORM_GUIDANCE",
+      "language": "hi",
+      "answer_preview": "उमेदवार (Candidate) फॉर्म भरताना: आधी वैयक्तिक माहिती (नाव, जन्मतारीख, लिंग) भरा...",
+      "courses_count": 0,
+      "actions_count": 0,
+      "quick_replies_count": 0
+    }
+  },
+  "gateway_tts": {
+    "Google Voice Fast Default (Marathi)": {
+      "status_code": 200,
+      "latency_ms": 315.88,
+      "content_type": "audio/mpeg",
+      "bytes": 32640,
+      "format_valid": true,
+      "engine_header": "google",
+      "provider_header": "google",
+      "fallback": "false"
+    },
+    "Google Voice Fast Default (English)": {
+      "status_code": 200,
+      "latency_ms": 301.12,
+      "content_type": "audio/mpeg",
+      "bytes": 33216,
+      "format_valid": true,
+      "engine_header": "google-en-indic",
+      "provider_header": "google-indic-en",
+      "fallback": "false"
+    },
+    "Somya Neural Voice (Short Marathi)": {
+      "status_code": 200,
+      "latency_ms": 4705.04,
+      "content_type": "audio/wav",
+      "bytes": 135358,
+      "format_valid": true,
+      "engine_header": "somya-indictts-gguf",
+      "provider_header": "somya",
+      "fallback": "false"
+    },
+    "Somya Neural Voice (Long Marathi)": {
+      "status_code": 200,
+      "latency_ms": 10346.3,
+      "content_type": "audio/wav",
+      "bytes": 310900,
+      "format_valid": true,
+      "engine_header": "somya-indictts-gguf",
+      "provider_header": "somya",
+      "fallback": "false"
+    }
+  },
+  "performance": {
+    "google_tts_runs_ms": [
+      2039.34,
+      2073.62,
+      2056.13
+    ]
+  },
+  "spoken_summary": {
+    "Course Directory Table Response": {
+      "full_len": 187,
+      "summary_len": 161,
+      "summary": "येथे MSBSVET अंतर्गत उपलब्ध प्रमुख कोर्सेस आहेत: Sr Course Duration 1 General Duty Nursing 1 Year 2 Fashion Design 1 Year अधिक माहितीसाठी courses पेजला भेट द्या."
+    },
+    "Multi-Step Admission Instructions": {
+      "full_len": 137,
+      "summary_len": 137,
+      "summary": "ऑनलाइन अर्ज भरण्यासाठी प्रथम नोंदणी करा. त्यानंतर आधार व आवश्यक शैक्षणिक कागदपत्रे अपलोड करा. फी भरल्यानंतर अर्जाची पोचपावती डाऊनलोड करा."
+    },
+    "Short Direct Answer": {
+      "full_len": 58,
+      "summary_len": 58,
+      "summary": "होय, 10 वी उत्तीर्ण विद्यार्थी या अभ्यासक्रमास पात्र आहेत."
+    }
+  },
+  "regression": {}
+}

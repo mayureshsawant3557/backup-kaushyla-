@@ -4,8 +4,6 @@ import logonew2 from '../../../assets/logo-new2.jpg';
 
 const PrintAdmissionRejectionLetter = ({ data }) => {
 
-
-
   const formatDate = (dateString) => {
     if (!dateString) return '';
     try {
@@ -205,7 +203,7 @@ const PrintAdmissionRejectionLetter = ({ data }) => {
         </tr>
         <tr>
           <td style={{ textAlign: 'right' }}>Date Of Birth (DD/MM/YYYY):</td>
-          <td><span className="labelFont">{formatDate(data?.dob)}</span></td>
+          <td><span className="labelFont">{data?.dob}</span></td>
         </tr>
         <tr>
           <td style={{ textAlign: 'right' }}>Aadhaar Number:</td>

@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useRef, useState } from "react";
 import { FileText, Upload } from "lucide-react";
 import { ThemeContext } from "../Context/ThemeContext";
 import DropdownComponent from "../formcomponent/DropdownComponent";
-import Button from "../Base/Button";
+import Button from "../base/Button";
 import agent from "../../lib/api/agent";
 import { useAuth } from "../../Hooks/AuthContext";
 import { getDeviceIP, getPreviousYearList } from "../../utils/CommonHelper";
@@ -27,6 +27,8 @@ const SuccessStories = () => {
     const [selectedPassingYear, setSelectedPassingYear] = useState("");
     const [selectionYears, setSelectionYears] = useState([]);
     const [selectedSelectionYear, setSelectedSelectionYear] = useState("");
+    const [categories, setCategories] = useState([]);
+    const [selectedCategory, setSelectedCategory] = useState("");
     const [documentFile, setDocumentFile] = useState(null);
     const [photoFile, setPhotoFile] = useState(null);
     const [profileId, setProfileId] = useState("");
@@ -51,7 +53,10 @@ const SuccessStories = () => {
     const [searchingProfile, setSearchingProfile] = useState(false);
     const [tableLoaded, setTableLoaded] = useState(false);
     const [tableLoading, setTableLoading] = useState(true);
-
+    const [notPublishedReason, setNotPublishedReason] = useState("");
+    const [isProfileFetched, setIsProfileFetched] = useState(false);
+    const [existingDocumentPath, setExistingDocumentPath] = useState("");
+    const canEditFields = isEdit || hasProfileId === "0" || (hasProfileId === "1" && isProfileFetched);
     const profileRef = useRef(null);
     const firstNameRef = useRef(null);
     const courseRef = useRef(null);
@@ -60,6 +65,7 @@ const SuccessStories = () => {
     const organizationRef = useRef(null);
     const selectionYearRef = useRef(null);
     const mobileRef = useRef(null);
+    const categoryRef = useRef(null);
     const documentRef = useRef(null);
     const photoRef = useRef(null);
     const editSectionRef = useRef(null);
@@ -81,17 +87,6 @@ const SuccessStories = () => {
         } catch (err) {
         }
     };
-    useEffect(() => {
-        if (hasProfileId !== "1") return;
-
-        if (profileId.trim().length < 8) return;
-
-        const timer = setTimeout(() => {
-            handleProfileSearch();
-        }, 600);
-
-        return () => clearTimeout(timer);
-    }, [profileId]);
 
 
     const loadInstitute = async () => {
@@ -116,12 +111,66 @@ const SuccessStories = () => {
 
             await loadPassingYears();
 
+            // Categories must be loaded so CategoriesID can be mapped to CategoryName
+            await loadCategories();
+
             await loadSuccessStoryList(id);
 
         } catch (error) {
             console.error(error);
         }
     };
+
+
+
+    const getMinimumSelectionYear = () => {
+        const passingYearObj = passingYears.find(
+            item => item.value === selectedPassingYear
+        );
+
+        if (!passingYearObj || !passingYearObj.label) return null;
+
+        // Example: 2022-23
+        const passingYear = String(passingYearObj.label);
+        const match = passingYear.match(/(\d{4})-(\d{2})/);
+
+        if (match) {
+            return Number(`${match[1].substring(0, 2)}${match[2]}`);
+        }
+
+        const year = Number(passingYear);
+        return Number.isNaN(year) ? null : year;
+    };
+
+
+
+    // Load Category dropdown from master_successtory_categories
+    const loadCategories = async () => {
+        try {
+            const response = await agent.get("/Base/GetMasterTableList", {
+                params: {
+                    TableName: "master_successtory_categories",
+                    DataValueField: "ID",
+                    DataTextField: "CategoryName",
+                    HasSelect: false,
+                },
+            });
+
+            const list = response.data?.Data || [];
+
+            setCategories(
+                list
+                    .filter(item => item.Value && item.Value !== "0")
+                    .map(item => ({
+                        value: item.Value.toString(),
+                        label: item.Text,
+                    }))
+            );
+        } catch (error) {
+            console.error("Error loading categories:", error);
+        }
+    };
+
     const loadCourses = async (collegeId) => {
         try {
             const response = await agent.get(
@@ -134,8 +183,6 @@ const SuccessStories = () => {
             );
 
             const courseList = response.data?.Data || [];
-
-
 
             setCourses(
                 courseList.map(item => ({
@@ -157,6 +204,69 @@ const SuccessStories = () => {
             });
         }
     };
+    const handleCategoryChange = async (value) => {
+
+        // For candidates without Profile ID, skip duplicate checking
+        if (hasProfileId !== "1" || !profileId.trim()) {
+            setSelectedCategory(value);
+            return;
+        }
+
+        try {
+            setLoading(true);
+
+            const response = await agent.get(
+                "/api/InstituteBase/CheckSuccessStoryDuplicateCategory",
+                {
+                    params: {
+                        candidateProfileID: profileId.trim(),
+                        categoriesID: Number(value),
+                        id: editId || 0
+                    }
+                }
+            );
+
+            const duplicateData = response.data?.Data?.[0];
+            if (Number(duplicateData?.IsDuplicate) === 1) {
+
+                setSelectedCategory("");
+
+                Swal.fire({
+                    icon: "warning",
+                    title: "Duplicate Entry Found!",
+                    text: duplicateData.Message ||
+                        "This candidate already has a Success Story in this category. Please select another category.",
+                    confirmButtonColor: "#3085d6"
+                });
+
+                return;
+            }
+
+            // Category is available
+            setSelectedCategory(value);
+
+            setErrors(prev => ({
+                ...prev,
+                category: ""
+            }));
+
+        } catch (error) {
+
+            console.error("Duplicate Check Error:", error);
+
+            setSelectedCategory("");
+
+            Swal.fire({
+                icon: "error",
+                title: "Error!",
+                text: "Unable to verify category. Please try again.",
+                confirmButtonColor: "#3085d6"
+            });
+
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const handleAdd = async () => {
         if (!validateForm()) return;
@@ -175,6 +285,10 @@ const SuccessStories = () => {
 
         const selectedSelectionYearObj = selectionYears.find(
             x => x.value === selectedSelectionYear
+        );
+
+        const selectedCategoryObj = categories.find(
+            x => x.value === selectedCategory
         );
 
         const payload = {
@@ -199,6 +313,7 @@ const SuccessStories = () => {
             documentPath:
                 documentFile?.FilePath ||
                 documentFile?.filePath ||
+                existingDocumentPath ||
                 "",
 
             courseID: Number(selectedCourse),
@@ -217,11 +332,16 @@ const SuccessStories = () => {
             selectionYearID: Number(selectedSelectionYear),
             selectionYear: selectedSelectionYearObj?.label || "",
 
+            // Category (matches stored procedure parameter @CategoriesID)
+            categoriesID: Number(selectedCategory),
+            categoryName: selectedCategoryObj?.label || "",
+
             presentDesignation: presentDesignation,
             presentOrganization: presentOrganization,
 
             isPublished: false,
             publishedStatus: "N",
+            notPublishedReason: "",   // required by backend model / @NotPublishedReason
 
             isActive: true,
 
@@ -232,9 +352,6 @@ const SuccessStories = () => {
             ipAddress: ipAddress,
         };
 
-
-
-
         try {
             setLoading(true);
 
@@ -242,7 +359,6 @@ const SuccessStories = () => {
                 "/api/InstituteBase/SaveSuccessStory",
                 payload
             );
-
 
             if (response.data.Data === "Y") {
 
@@ -297,7 +413,6 @@ const SuccessStories = () => {
         try {
             const response = await agent.get("/Base/GetAdmissionYear");
 
-
             const yearList = response.data?.Data || [];
 
             setPassingYears(
@@ -311,6 +426,34 @@ const SuccessStories = () => {
         }
     };
 
+    const clearCandidateData = () => {
+        setIsProfileFetched(false);
+        setCandidateData(null);
+
+        setFirstName("");
+        setMiddleName("");
+        setLastName("");
+        setCandidateMobile("");
+        setCandidatePhoto("");
+
+        setSelectedCourse("");
+        setSelectedPassingYear("");
+        setSelectedSelectionYear("");
+        setSelectedCategory("");
+
+        setPresentDesignation("");
+        setPresentOrganization("");
+
+        setDocumentFile(null);
+        setPhotoFile(null);
+        setExistingDocumentPath("");
+
+        setErrors({});
+        setMessage("");
+        setMessageType("");
+
+        setUploadResetKey(prev => prev + 1);
+    };
 
     useEffect(() => {
         if (!candidateData || passingYears.length === 0) return;
@@ -334,6 +477,7 @@ const SuccessStories = () => {
             document: ""
         }));
     };
+
     const handlePhotoUpload = (fileData) => {
         setPhotoFile(fileData);
 
@@ -350,50 +494,196 @@ const SuccessStories = () => {
             photo: ""
         }));
     };
+
+
+
     const handleProfileSearch = async () => {
+        const enteredProfileId = profileId.trim();
+        if (searchingProfile) return;
+
+        // if (!enteredProfileId) {
+        //     Swal.fire({
+        //         icon: "warning",
+        //         title: "Required!",
+        //         text: "Please enter Profile ID of Candidate.",
+        //         confirmButtonColor: "#3085d6",
+        //     });
+        //     return;
+        // }
+
+        // if (enteredProfileId.length <= 12) {
+        //     Swal.fire({
+        //         icon: "warning",
+        //         title: "Invalid Profile ID!",
+        //         text: "Please enter a valid Profile ID.",
+        //         confirmButtonColor: "#3085d6",
+        //     });
+        //     return;
+        // }
+
         try {
             setLoading(true);
             setSearchingProfile(true);
 
-            // Step 1 : Get Candidate ID
-            const candidateRes = await agent.get("/Base/GetCandidateID", {
-                params: {
-                    ApplicationID: profileId,
-                },
-            });
+            clearCandidateData();
+
+            // STEP 1: Get Candidate ID
+            let candidateRes;
+
+            try {
+                if (!enteredProfileId) {
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Required!",
+                        text: "Please enter Profile ID of Candidate.",
+                        confirmButtonColor: "#3085d6",
+                    });
+                    return;
+                }
+                if (enteredProfileId.length <= 12) {
+                    Swal.fire({
+                        icon: "warning",
+                        title: "Invalid Profile ID!",
+                        text: "Please enter a valid Profile ID.",
+                        confirmButtonColor: "#3085d6",
+                    });
+                    return;
+                }
+                candidateRes = await agent.get("/Base/GetCandidateID", {
+                    params: {
+                        ApplicationID: enteredProfileId,
+                    },
+                });
+            } catch (error) {
+                throw error;
+            }
 
             const candidateId = candidateRes.data?.Data;
 
-            if (!candidateId) {
-                setLoading(false);
+            // Candidate ID not found
+            if (
+                candidateId === null ||
+                candidateId === undefined ||
+                candidateId === "" ||
+                Number(candidateId) === 0
+            ) {
+                Swal.fire({
+                    icon: "warning",
+                    title: "Data Not Found!",
+                    text: "No candidate found with the entered Profile ID.",
+                    confirmButtonColor: "#3085d6",
+                });
                 return;
             }
 
-            // Step 2 : Get Success Story
-            const resultRes = await agent.get(
-                `/api/InstituteBase/GetSuccessStoryResult/${candidateId}/${instituteId}`
-            );
+            // STEP 2: Fetch Candidate Details
+            let resultRes;
 
+            try {
+                resultRes = await agent.get(
+                    `/api/InstituteBase/GetSuccessStoryResult/${candidateId}/${instituteId}`
+                );
+            } catch (error) {
+                throw error;
+            }
             const data = resultRes.data?.Data;
 
-            if (data && data.length > 0) {
-                const row = data[0];
+            const rows = Array.isArray(data)
+                ? data
+                : data
+                    ? [data]
+                    : [];
 
-                setCandidateData(row);
+            // No candidate details found
+            if (
+                resultRes.data?.Status === "NotFound" ||
+                resultRes.data?.StatusCode === 404 ||
+                rows.length === 0
+            ) {
+                clearCandidateData();
 
-                setFirstName(row.FirstName || "");
-                setMiddleName(row.MiddleName || "");
-                setLastName(row.LastName || "");
-                setCandidateMobile(row.MobileNo || "");
-                setCandidatePhoto(row.CandidatePhoto || "");
+                Swal.fire({
+                    icon: "warning",
+                    title: "Data Not Found!",
+                    text: resultRes.data?.Message ||
+                        "Candidate details are not available for your institute.",
+                    confirmButtonColor: "#3085d6",
+                });
+
+                return;
             }
+
+            // Candidate found
+            const row = rows[0];
+
+            setCandidateData(row);
+
+            setFirstName(row.FirstName || "");
+            setMiddleName(row.MiddleName || "");
+            setLastName(row.LastName || "");
+            setCandidateMobile(row.MobileNo || "");
+            setCandidatePhoto(row.CandidatePhoto || "");
+
+            setIsProfileFetched(true);
+
+
         } catch (error) {
-            console.error(error.response?.data || error);
+
+            const status =
+                error.response?.status ??
+                error.status ??
+                error.response?.data?.StatusCode;
+
+            const apiData = error.response?.data;
+
+            const apiMessage =
+                apiData?.Message ||
+                apiData?.message ||
+                "";
+
+            console.error("Profile Search Failed:", {
+                status,
+                apiData,
+                apiMessage,
+                error,
+            });
+
+            // Identify candidate-not-found responses
+            const isNotFound =
+                status === 404 ||
+                status === 204 ||
+                Number(status) === 404 ||
+                apiData?.Status === "NotFound" ||
+                Number(apiData?.StatusCode) === 404 ||
+                /not found|no candidate|invalid profile|does not exist/i.test(apiMessage);
+
+            clearCandidateData();
+
+            if (isNotFound) {
+                Swal.fire({
+                    icon: "warning",
+                    title: "Data Not Found!",
+                    text: apiMessage ||
+                        "No candidate found with the entered Profile ID.",
+                    confirmButtonText: "OK",
+                    confirmButtonColor: "#3085d6",
+                });
+            } else {
+                Swal.fire({
+                    icon: "error",
+                    title: "Something Went Wrong!",
+                    text: apiMessage ||
+                        "Unable to fetch candidate details. Please try again.",
+                    confirmButtonColor: "#3085d6",
+                });
+            }
+
         } finally {
             setLoading(false);
             setSearchingProfile(false);
         }
     };
+
 
 
 
@@ -428,28 +718,49 @@ const SuccessStories = () => {
         }
     };
 
+
+    // Resolve category name from CategoriesID using the loaded categories list
+    const getCategoryName = (item) => {
+        const category = categories.find(
+            c => c.value === String(item.CategoriesID)
+        );
+
+        return category?.label || item.CategoryName || "-";
+    };
+
+    const isStoryPublished = (item) => {
+        return (
+            item.IsPublished === true ||
+            Number(item.IsPublished) === 1 ||
+            String(item.PublishedStatus || "").toLowerCase() === "published"
+        );
+    };
+
     const tableData = successStoryList.map((item, index) => ({
         ...item,
         SrNo: index + 1,
-        action: (
-            <div className="flex justify-center gap-2">
-                <button
-                    className="text-blue-600 hover:text-blue-800"
-                    onClick={() => handleEdit(item)}
-                >
-                    Edit
-                </button>
+        CategoryName: getCategoryName(item),
+        action: isStoryPublished(item)
+            ? null
+            : (
+                <div className="flex justify-center gap-2">
+                    <button
+                        className="text-blue-600 hover:text-blue-800"
+                        onClick={() => handleEdit(item)}
+                    >
+                        Edit
+                    </button>
 
-                <button
-                    type="button"
-                    onClick={() => handleDelete(item)}
-                    className="text-red-600 hover:text-red-800"
-                    title="Delete"
-                >
-                    <FaTrash size={18} />
-                </button>
-            </div>
-        )
+                    <button
+                        type="button"
+                        onClick={() => handleDelete(item)}
+                        className="text-red-600 hover:text-red-800"
+                        title="Delete"
+                    >
+                        <FaTrash size={18} />
+                    </button>
+                </div>
+            )
     }));
 
     const columns = [
@@ -475,6 +786,12 @@ const SuccessStories = () => {
             key: "CourseNameCode",
             header: "Course",
             width: "220px",
+            className: "text-center",
+        },
+        {
+            key: "CategoryName",
+            header: "Category",
+            width: "180px",
             className: "text-center",
         },
         {
@@ -508,18 +825,30 @@ const SuccessStories = () => {
             className: "text-center",
         },
         {
+            key: "NotPublishedReason",
+            header: "Remark",
+            className: "text-center",
+            width: "200px",
+            searchable: true,
+            sortable: false,
+        },
+        {
             key: "action",
             header: "Action",
             width: "100px",
             className: "text-center",
             sortable: false,
-        }
+        },
+
     ];
 
     const renderCell = (item, column) => {
 
         // Action Column
         if (column.key === "action") {
+            if (isStoryPublished(item)) {
+                return null;
+            }
             return (
                 <div className="flex justify-center items-center gap-3">
 
@@ -559,6 +888,11 @@ const SuccessStories = () => {
             );
         }
 
+        // Category Column (name resolved from CategoriesID)
+        if (column.key === "CategoryName") {
+            return item.CategoryName || getCategoryName(item);
+        }
+
         return undefined;
     };
 
@@ -578,62 +912,113 @@ const SuccessStories = () => {
         if (!result.isConfirmed) return;
 
         try {
-
             setLoading(true);
 
             const response = await agent.get(
                 `/api/InstituteBase/GetSuccessStoryByID/${item.ID}`
             );
 
-            const data = response.data.Data;
+            const rawData = response.data?.Data;
 
+            const data = Array.isArray(rawData)
+                ? rawData[0]
+                : rawData;
+
+
+            if (!data) {
+                Swal.fire("Error!", "Success Story details not found.", "error");
+                return;
+            }
+
+            // Edit ID
             setEditId(data.ID);
             setIsEdit(true);
 
-            setHasProfileId(data.IsProfile || "");
+            // Enable all fields during edit
+            setIsProfileFetched(true);
 
+            // Profile details
+            setHasProfileId(data.IsProfile?.toString() || "");
             setProfileId(data.CandidateProfileID || "");
 
             setFirstName(data.FirstName || "");
             setMiddleName(data.MiddleName || "");
             setLastName(data.LastName || "");
 
+            // Course
             setSelectedCourse(data.CourseID?.toString() || "");
 
+            // Passing Year
             setSelectedPassingYear(data.PassingYearID?.toString() || "");
 
-            setSelectedSelectionYear(data.SelectionYearID?.toString() || "");
+            // Selection Year
+            setSelectedSelectionYear(
+                String(data.SelectionYearID ?? "")
+            );
 
-            setPresentDesignation(data.PresentDesignation || "");
+            // Category
+            setSelectedCategory(
+                String(data.CategoriesID ?? data.CategoryID ?? "")
+            );
 
-            setPresentOrganization(data.PresentOrganization || "");
+            // Present Details
+            setPresentDesignation(data.PresentDesignation ?? "");
+            setPresentOrganization(data.PresentOrganization ?? "");
 
+
+            // Candidate mobile
             setCandidateMobile(data.CandidateMobileNo || "");
 
+            // Photo
             setCandidatePhoto(data.PhotoPath || "");
 
-            setDocumentFile({
-                FilePath: data.DocumentPath
-            });
+            // Existing uploaded document
+            setExistingDocumentPath(data.DocumentPath || "");
+
+            // No new document selected while editing
+            setDocumentFile(null);
+
+            // Remark
+            setNotPublishedReason(data.NotPublishedReason || "");
+
+            // Clear previous errors
+            setErrors({});
+            setMessage("");
+            setMessageType("");
 
             setTimeout(() => {
-                editSectionRef.current?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "start",
-                });
-            }, 100);
+                if (editSectionRef.current) {
 
+                    const elementPosition =
+                        editSectionRef.current.getBoundingClientRect().top;
+
+                    const offsetPosition =
+                        elementPosition + window.pageYOffset - 130;
+
+                    window.scrollTo({
+                        top: offsetPosition,
+                        behavior: "smooth"
+                    });
+                }
+            }, 300);
 
         } catch (error) {
+            console.error(
+                "Edit Success Story Error:",
+                error.response?.data || error
+            );
 
-            console.error(error);
+            Swal.fire({
+                icon: "error",
+                title: "Error!",
+                text: "Unable to fetch Success Story details.",
+            });
 
         } finally {
-
             setLoading(false);
-
         }
     };
+
 
     const handleDelete = async (item) => {
         const result = await Swal.fire({
@@ -711,6 +1096,7 @@ const SuccessStories = () => {
         setSelectedCourse("");
         setSelectedPassingYear("");
         setSelectedSelectionYear("");
+        setSelectedCategory("");
 
         setPresentDesignation("");
         setPresentOrganization("");
@@ -720,6 +1106,7 @@ const SuccessStories = () => {
         setCandidatePhoto("");
         setDocumentFile(null);
         setPhotoFile(null);
+        setExistingDocumentPath("");
 
         setErrors({});
 
@@ -729,7 +1116,11 @@ const SuccessStories = () => {
         setIsEdit(false);
         setEditId(0);
 
+        setIsProfileFetched(false);
+        setCandidateData(null);
+
         setSelectedInstitute(instituteId.toString());
+        setNotPublishedReason("");
 
         setUploadResetKey(prev => prev + 1);
     };
@@ -738,6 +1129,7 @@ const SuccessStories = () => {
         setHasProfileId("");
         resetForm();
     };
+
     const handleClose = () => {
         setHasProfileId("");
 
@@ -794,7 +1186,11 @@ const SuccessStories = () => {
             newErrors.mobile = "Enter valid 10 digit mobile number.";
         }
 
-        if (!documentFile) {
+        if (!selectedCategory) {
+            newErrors.category = "Category is required.";
+        }
+
+        if (!documentFile && !existingDocumentPath) {
             newErrors.document = "Document is required.";
         }
 
@@ -832,6 +1228,9 @@ const SuccessStories = () => {
                 else if (newErrors.mobile)
                     mobileRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
 
+                else if (newErrors.category)
+                    categoryRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+
                 else if (newErrors.document)
                     documentRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
 
@@ -844,8 +1243,7 @@ const SuccessStories = () => {
         }
 
         return true;
-    }
-
+    };
 
 
     return (
@@ -916,32 +1314,41 @@ const SuccessStories = () => {
                             <>
                                 {hasProfileId === "1" && (
                                     <div className="grid md:grid-cols-3 gap-5 mb-5">
-                                        <div>
+                                        <div className="md:col-span-1">
                                             <label className="block mb-2">
                                                 Profile ID of Candidate
                                                 <span className="ml-1 text-red-500">*</span>
                                             </label>
 
-                                            <input
-                                                ref={profileRef}
-                                                type="text"
-                                                value={profileId}
-                                                onChange={(e) => setProfileId(e.target.value)}
+                                            <div className="flex items-center gap-2">
+                                                <input
+                                                    ref={profileRef}
+                                                    type="text"
+                                                    value={profileId}
+                                                    onChange={(e) => {
+                                                        setProfileId(e.target.value);
+                                                        clearCandidateData();
+                                                    }}
 
-                                                onKeyDown={(e) => {
-                                                    if (e.key === "Enter") {
-                                                        handleProfileSearch();
-                                                    }
-                                                }}
-                                                className="w-full border rounded-md px-3 py-2"
-                                                placeholder="Enter Profile ID"
-                                            />
+                                                    className="flex-1 border rounded-md px-3 py-2"
+                                                    placeholder="Enter Profile ID"
+                                                />
+
+                                                <button
+                                                    type="button"
+                                                    onClick={handleProfileSearch}
+                                                    disabled={searchingProfile}
+                                                    className="bg-cyan-500 hover:bg-cyan-600 text-white px-4 py-2 rounded text-sm h-10 disabled:opacity-60"
+                                                >
+                                                    {searchingProfile ? "Fetching..." : "Fetch Details"}
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
                                 )}
 
                                 <hr className="my-5" />
-                                <div
+                                <fieldset
                                     ref={editSectionRef}
                                     className="grid md:grid-cols-3 gap-5"
                                 >
@@ -962,6 +1369,7 @@ const SuccessStories = () => {
                                         <input
                                             ref={firstNameRef}
                                             value={firstName}
+                                            disabled={!canEditFields}
                                             onChange={(e) => {
                                                 setFirstName(e.target.value.toUpperCase());
 
@@ -985,6 +1393,7 @@ const SuccessStories = () => {
 
                                         <input
                                             value={middleName}
+                                            disabled={!canEditFields}
                                             onChange={(e) => {
                                                 setMiddleName(e.target.value.toUpperCase());
 
@@ -1008,6 +1417,7 @@ const SuccessStories = () => {
 
                                         <input
                                             value={lastName}
+                                            disabled={!canEditFields}
                                             onChange={(e) => {
                                                 setLastName(e.target.value.toUpperCase());
 
@@ -1032,7 +1442,7 @@ const SuccessStories = () => {
                                             </label>
 
                                             {errors.course && (
-                                                <span className="inline-block text-red-500 text-sm ">
+                                                <span className="inline-block text-red-500 text-sm ml-2">
                                                     {errors.course}
                                                 </span>
                                             )}
@@ -1042,6 +1452,7 @@ const SuccessStories = () => {
                                                 label=""
                                                 options={courses}
                                                 value={selectedCourse}
+                                                disabled={!canEditFields}
                                                 onChange={(value) => {
                                                     setSelectedCourse(value);
                                                     setErrors(prev => ({
@@ -1051,12 +1462,8 @@ const SuccessStories = () => {
                                                 }}
                                                 required={false}
                                             />
-
-
-
                                         </div>
                                     </div>
-
 
 
                                     <DropdownComponent
@@ -1069,7 +1476,7 @@ const SuccessStories = () => {
                                         onChange={(value) => {
                                             setSelectedInstitute(value);
                                         }}
-                                        disabled={true}
+                                        disabled={!canEditFields}
                                         required
                                     />
 
@@ -1100,6 +1507,7 @@ const SuccessStories = () => {
                                                     }));
                                                 }}
                                                 required={false}
+                                                disabled={!canEditFields}
                                             />
                                         </div>
                                     </div>
@@ -1120,6 +1528,7 @@ const SuccessStories = () => {
                                         <input
                                             ref={designationRef}
                                             value={presentDesignation}
+                                            disabled={!canEditFields}
                                             onChange={(e) => setPresentDesignation(e.target.value.toUpperCase())}
                                             className="w-full border rounded-md px-3 py-2"
                                         />
@@ -1140,6 +1549,7 @@ const SuccessStories = () => {
                                         <input
                                             ref={organizationRef}
                                             value={presentOrganization}
+                                            disabled={!canEditFields}
                                             onChange={(e) => setPresentOrganization(e.target.value.toUpperCase())}
                                             className="w-full border rounded-md px-3 py-2"
                                         />
@@ -1162,8 +1572,15 @@ const SuccessStories = () => {
                                         <div ref={selectionYearRef}>
                                             <DropdownComponent
                                                 label=""
-                                                options={selectionYears}
+                                                options={selectionYears.filter(item => {
+                                                    const minimumYear = getMinimumSelectionYear();
+
+                                                    return minimumYear !== null &&
+                                                        Number(item.value) >= minimumYear;
+                                                })}
+
                                                 value={selectedSelectionYear}
+                                                disabled={!canEditFields}
                                                 onChange={(value) => {
                                                     setSelectedSelectionYear(value);
                                                     setErrors(prev => ({
@@ -1190,13 +1607,41 @@ const SuccessStories = () => {
                                         <input
                                             ref={mobileRef}
                                             value={candidateMobile}
+                                            disabled={!canEditFields}
                                             onChange={(e) => setCandidateMobile(e.target.value)}
                                             className="w-full border rounded-md px-3 py-2"
                                         />
 
                                     </div>
 
-                                </div>
+                                    {/* Category */}
+                                    <div className="flex flex-col">
+                                        <div className="flex items-center">
+                                            <label className="text-sm font-medium text-gray-700">
+                                                Category
+                                                <span className="text-red-500 ml-1">*</span>
+                                            </label>
+
+                                            {errors.category && (
+                                                <span className="inline-block text-red-500 text-sm ml-2">
+                                                    {errors.category}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div ref={categoryRef}>
+
+                                            <DropdownComponent
+                                                label=""
+                                                options={categories}
+                                                value={selectedCategory}
+                                                disabled={!canEditFields || loading}
+                                                onChange={handleCategoryChange}
+                                                required={false}
+                                            />
+                                        </div>
+                                    </div>
+
+                                </fieldset>
 
                                 {/* Upload Document */}
 
@@ -1214,24 +1659,59 @@ const SuccessStories = () => {
                                             </span>
                                         )}
                                     </div>
-                                    <div ref={documentRef}>
-                                        <UploadPdf
-                                            key={`document-${uploadResetKey}`}
-                                            label=""      // Hide internal label
-                                            required={false}
-                                            file={documentFile}
-                                            onFileChange={handleDocumentUpload}
-                                            allowedFileTypes="jpg, jpeg, pdf"
-                                            maxFileSize="1 MB"
-                                            buttonText="Upload"
-                                            userTypeId={userInfo?.UserTypeID}
-                                            userLoginID={userInfo?.UserLoginID}
-                                            id="SuccessStoryDocument"
-                                            linkName="View Document"
-                                        />
 
+                                    <div ref={documentRef}>
+                                        <div className="flex items-center gap-4 flex-wrap">
+
+                                            <UploadPdf
+                                                key={`document-${uploadResetKey}`}
+                                                label=""
+                                                required={false}
+                                                file={documentFile}
+                                                disabled={!canEditFields}
+                                                onFileChange={handleDocumentUpload}
+                                                allowedFileTypes="jpg, jpeg, pdf"
+                                                maxFileSize="1 MB"
+                                                buttonText="Upload"
+                                                userTypeId={userInfo?.UserTypeID}
+                                                userLoginID={userInfo?.UserLoginID}
+                                                id="SuccessStoryDocument"
+                                            />
+
+                                            {/* Show existing document while editing */}
+                                            {existingDocumentPath && (
+                                                <a
+                                                    href={existingDocumentPath}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="text-blue-600 hover:text-blue-800 underline font-medium"
+                                                    title="View Uploaded Document"
+                                                >
+                                                    <FileText size={16} className="inline mr-1" />
+                                                    View Document
+                                                </a>
+                                            )}
+
+                                        </div>
                                     </div>
+
                                 </div>
+                                {isEdit && (
+                                    <div className="md:col-span-3">
+                                        <label className="inline mb-2 text-sm font-medium text-gray-700">
+                                            Not Published Reason (Remark)
+                                        </label>
+
+                                        <input
+                                            type="text"
+                                            value={notPublishedReason}
+                                            readOnly
+                                            placeholder="-"
+                                            className="w-full border rounded-md px-3 py-2 bg-gray-100 text-gray-700 cursor-not-allowed"
+                                        />
+                                    </div>
+                                )}
+
 
                                 {/* Instructions + Sample Image */}
 
@@ -1323,6 +1803,7 @@ const SuccessStories = () => {
                                                     required={false}
                                                     file={photoFile}
                                                     onFileChange={handlePhotoUpload}
+                                                    disabled={!canEditFields}
                                                     allowedFileTypes="jpg, jpeg"
                                                     maxFileSize="1 MB"
                                                     buttonText="Upload"
@@ -1330,7 +1811,6 @@ const SuccessStories = () => {
                                                     userLoginID={userInfo?.UserLoginID}
                                                     id="SuccessStoryPhoto"
                                                     linkName=""
-
                                                 />
 
                                             </div>
@@ -1364,8 +1844,6 @@ const SuccessStories = () => {
                                     >
                                         Close
                                     </Button>
-
-
 
                                 </div>
 

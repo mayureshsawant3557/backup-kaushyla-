@@ -104,14 +104,14 @@ namespace Portal.Server.Controllers.Report
         #region Candidate Reports
 
         [HttpGet("candidate-list")]
-        public IActionResult GetCandidateList(long courseId, long collegeId, int admissionYearId, string flag, int regionId)
+        public IActionResult GetCandidateList(long courseId, long collegeId, int admissionYearId, string flag, int regionId, long batchId, int batchTypeId)
         {
             try
             {
                 if (courseId <= 0 || collegeId <= 0 || admissionYearId <= 0)
                     return BadRequest(ApiResponse<string>.ErrorResponse("Invalid course ID, college ID, or admission year ID.", 400));
 
-                var result = _reportWorker.GetCandidateList(courseId, collegeId, admissionYearId, flag, regionId);
+                var result = _reportWorker.GetCandidateList(courseId, collegeId, admissionYearId, flag, regionId, batchId, batchTypeId);
                 return Ok(ApiResponse<DataSet>.SuccessResponse(result, "Candidate list retrieved successfully.", 200));
             }
             catch (Exception ex)
@@ -337,5 +337,22 @@ namespace Portal.Server.Controllers.Report
                 return StatusCode(500, ApiResponse<string>.ErrorResponse($"Internal Server Error: {ex.Message}", 500));
             }
         }
+
+        [HttpGet("GetSecurityDepositeDetails")]
+        public IActionResult GetSecurityDepositeDetails()
+        {
+            try
+            {
+               
+                var result = _reportWorker.GetSecurityDepositeDetails();
+                return Ok(ApiResponse<DataTable>.SuccessResponse(result, "Security Deposit Details retrieved successfully.", 200));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ApiResponse<string>.ErrorResponse($"Internal Server Error: {ex.Message}", 500));
+            }
+        }
+
+
     }
 }

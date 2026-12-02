@@ -18,11 +18,13 @@ import Swal from "sweetalert2";
 import { ThemeContext } from "../../Context/ThemeContext";
 import { GetCandidateName } from "../../../Endpoints_All/Base/masterData";
 import { useAuth } from "../../../Hooks/AuthContext";
+import { getDeviceIP } from "../../../utils/CommonHelper";
 
 const PrintAdmissionRejectionSlipPage = () => {
   const { startLoading, stopLoading } = useLoading();
   const { color } = useContext(ThemeContext);
-   const {userInfo} = useAuth();
+  const { userInfo } = useAuth();
+  const [ipAddress, setIpAddress] = useState("0.0.0.0");
   const [state, setState] = useState({
     applicationNumber: "",
     searchResults: [],
@@ -42,8 +44,21 @@ const PrintAdmissionRejectionSlipPage = () => {
   };
 
   useEffect(() => {
+     window.scrollTo(0, 0);
+ }, []);
+
+  useEffect(() => {
     getInstituteId();
+    fetchIP();
   }, []);
+
+   const fetchIP = async () => {
+        try {
+            const ip = await getDeviceIP();
+            setIpAddress(ip);
+        } catch (err) {
+        }
+        };
 
   const getInstituteId = async () => {
     try {
@@ -109,11 +124,12 @@ const PrintAdmissionRejectionSlipPage = () => {
         params: {
           instituteID: id,
           roundID: 1,
-          flag: "PrintRejectionAdmissionLetter"
+          flag: "PrintAdmissionRejectionLetter"
         }
       });
 
       const responseData = response.data?.Data || response.data;
+    
 
       if (responseData?.length > 0) {
         const transformedData = responseData.map((item, index) => ({
@@ -162,18 +178,26 @@ const PrintAdmissionRejectionSlipPage = () => {
 
   const getApplicationID = async (applicationDisplayID) => {
     try {
+      const cleanedApplicationID =
+        applicationDisplayID?.trim();
+
       const response = await agent.get(
         GetApplicationIDByApplicationIDDisplay,
         {
           params: {
-            ApplicationIDDisplay: applicationDisplayID
+            ApplicationIDDisplay: cleanedApplicationID
           }
         }
       );
 
       return response.data?.Data || 0;
+
     } catch (error) {
-      console.error("Error getting ApplicationID", error);
+      console.error(
+        "Error getting ApplicationID",
+        error
+      );
+
       return 0;
     }
   };
@@ -211,9 +235,9 @@ const PrintAdmissionRejectionSlipPage = () => {
   };
 
   const handleSearch = async () => {
-    const { applicationNumber, searchResults } = state;
+    const applicationNumber = state.applicationNumber.trim();
 
-    if (!applicationNumber.trim()) {
+    if (!applicationNumber) {
       updateState({
         filteredResults: [],
         selectedApplication: null,
@@ -224,15 +248,16 @@ const PrintAdmissionRejectionSlipPage = () => {
       return;
     }
 
+    // Store cleaned application number
     updateState({
+      applicationNumber,
       loadingResults: true,
       errorMessage: "",
       hasSearched: true
     });
 
     try {
-      const applicationID =
-        await getApplicationID(applicationNumber);
+      const applicationID = await getApplicationID(applicationNumber);
 
       if (!applicationID) {
         updateState({
@@ -248,21 +273,15 @@ const PrintAdmissionRejectionSlipPage = () => {
       const candidateName =
         await fetchCandidateName(candidateID);
 
-
       const response = await agent.get(getReportingDetails, {
         params: {
           candidateID,
           applicationID,
-          encryptedApplicationID:
-            applicationID.toString(),
-
+          encryptedApplicationID: applicationID.toString(),
           roundID: 1,
-
           reportingStatus: "R",
-
           userLoginID: userInfo.UserLoginID,
-
-          flag: "PrintRejectionAdmissionLetter"
+          flag: "PrintAdmissionRejectionLetter"
         }
       });
 
@@ -274,54 +293,26 @@ const PrintAdmissionRejectionSlipPage = () => {
         const transformedData = data.map(
           (item, index) => ({
             id: index,
-
-            applicationId:
-              applicationNumber,
-
-            applicationID:
-              applicationID,
-
-            candidateID:
-              candidateID,
-
-            candidateName:
-              candidateName,
-
-            collegeName:
-              item.CollegeName || "",
-
-            courseName:
-              item.CourseName || "",
-
-            courseCode:
-              item.CourseCode || "",
-
-            proceedUrl:
-              item.ProceedURL || "",
-
-            courseID:
-              item.CourseID,
-
-            collegeID:
-              extractCollegeId(
-                item.ProceedURL
-              ),
-
-            rejectionDate:
-              item.RejectionDate || ""
+            applicationId: applicationNumber,
+            applicationID: applicationID,
+            candidateID: candidateID,
+            candidateName: candidateName,
+            collegeName: item.CollegeName || "",
+            courseName: item.CourseName || "",
+            courseCode: item.CourseCode || "",
+            proceedUrl: item.ProceedURL || "",
+            courseID: item.CourseID,
+            collegeID: extractCollegeId(
+              item.ProceedURL
+            ),
+            rejectionDate: item.RejectionDate || ""
           })
         );
 
         updateState({
-          filteredResults:
-            transformedData,
-
-          selectedApplication:
-            applicationNumber,
-
-          selectedCandidate:
-            candidateName,
-
+          filteredResults: transformedData,
+          selectedApplication: applicationNumber,
+          selectedCandidate: candidateName,
           errorMessage: ""
         });
 
@@ -336,10 +327,10 @@ const PrintAdmissionRejectionSlipPage = () => {
           errorMessage:
             statusMessage ||
             "This candidate is not rejected in your college.",
-
           filteredResults: []
         });
       }
+
     } finally {
       updateState({
         loadingResults: false
@@ -403,12 +394,13 @@ const PrintAdmissionRejectionSlipPage = () => {
         RoundID: item.roundID || 1,
         UserLoginID: userLoginId,
         ReportingStatus: "R",
-        Flag: "ConfirmAdmission"
+        Flag: "ConfirmAdmission",
+        CreatedByIPAddress: ipAddress
       };
 
       const response = await agent.get(getAdmissionSummary, { params });
       const data = response.data?.Data || response.data;
-      
+
 
       if (!data) return null;
 
@@ -485,7 +477,7 @@ const PrintAdmissionRejectionSlipPage = () => {
     const ReactDOM = await import('react-dom/client');
     const root = ReactDOM.createRoot(tempDiv);
 
-    
+
 
     // Render the component
     root.render(<PrintAdmissionRejectionLetter data={printData} />);
@@ -526,7 +518,7 @@ const PrintAdmissionRejectionSlipPage = () => {
   };
 
   // Handle print with window.open (preserving all styles)
-  const handlePrintWithWindow = async (printData) => {
+ const handlePrintWithWindow = async (printData) => {
     const popupWidth = 1000;
     const popupHeight = 750;
 
@@ -534,86 +526,135 @@ const PrintAdmissionRejectionSlipPage = () => {
     const top = (window.screen.height - popupHeight) / 2;
 
     const printWindow = window.open(
-      "",
-      "PrintAdmissionRejectionLetter",
-      `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
+        "",
+        "PrintAdmissionRejectionLetter",
+        `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
     );
 
     if (!printWindow) {
-      Swal.fire("Popup Blocked", "Please allow popups for this website.", "warning");
-      return false;
+        Swal.fire(
+            "Popup Blocked",
+            "Please allow popups for this website.",
+            "warning"
+        );
+        return false;
     }
 
-    // Get the rendered HTML of the PrintAdmissionRejectionLetter component
-    const printContent = await getPrintHTML(printData);
+    try {
+        // Get rendered HTML of rejection slip
+        const printContent = await getPrintHTML(printData);
 
-    // Get all styles from the parent page
-    const allStyles = getAllStyles();
+        // Get all styles from parent page
+        const allStyles = getAllStyles();
 
-    // Write to the new window with all styles included
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Admission Rejection Slip</title>
-          <meta charset="UTF-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-          <script src="https://cdn.tailwindcss.com"></script>
-          <style>
-            /* Preserve all original styles */
-            ${allStyles}
-            
-            /* Additional print-specific styles */
-            @media print {
-              body {
-                margin: 0;
-                padding: 20px;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-              }
-              .no-print {
-                display: none !important;
-              }
-              button {
-                display: none !important;
-              }
-            }
-            
-            /* Ensure proper page breaks */
-            .page-break {
-              page-break-before: always;
-            }
-            
-            /* Preserve your original title sizes */
-            h1, .text-3xl, .text-4xl, .text-5xl {
-              font-size: inherit;
-            }
-          </style>
-        </head>
-        <body style="margin: 0; padding: 20px; background: white;">
-          <div class="print-container" style="max-width: 1200px; margin: 0 auto;">
-            ${printContent}
-          </div>
-          <script>
-            // Auto-trigger print after content loads
-            window.onload = function() {
-              setTimeout(function() {
-                window.print();
-              }, 500);
-            };
-            
-            // Optional: Close after print (uncomment if needed)
-            // window.onafterprint = function() {
-            //   window.close();
-            // };
-          </script>
-        </body>
-      </html>
-    `);
+        // Create complete HTML document
+        const html = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Admission Rejection Slip</title>
 
-    printWindow.document.close();
-    return true;
-  };
+                <meta charset="UTF-8" />
+
+                <meta
+                    name="viewport"
+                    content="width=device-width, initial-scale=1.0"
+                />
+
+                <base href="${window.location.origin}/" />
+
+                <style>
+                    ${allStyles}
+
+                    @media print {
+                        body {
+                            margin: 0;
+                            padding: 20px;
+                            -webkit-print-color-adjust: exact !important;
+                            print-color-adjust: exact !important;
+                        }
+
+                        .no-print {
+                            display: none !important;
+                        }
+
+                        button {
+                            display: none !important;
+                        }
+                    }
+
+                    .page-break {
+                        page-break-before: always;
+                    }
+
+                    h1,
+                    .text-3xl,
+                    .text-4xl,
+                    .text-5xl {
+                        font-size: inherit;
+                    }
+                </style>
+            </head>
+
+            <body
+                style="
+                    margin: 0;
+                    padding: 20px;
+                    background: white;
+                "
+            >
+                <div
+                    class="print-container"
+                    style="
+                        max-width: 1200px;
+                        margin: 0 auto;
+                    "
+                >
+                    ${printContent}
+                </div>
+
+                <script>
+                    window.onload = function () {
+                        setTimeout(function () {
+                            window.print();
+                        }, 500);
+                    };
+                <\/script>
+            </body>
+            </html>
+        `;
+
+        // Create Blob from complete HTML
+        const blob = new Blob(
+            [html],
+            { type: "text/html" }
+        );
+
+        // Create persistent Blob URL
+        const blobUrl = URL.createObjectURL(blob);
+
+        // Load Blob document into popup
+        printWindow.location.href = blobUrl;
+
+        return true;
+
+    } catch (error) {
+        console.error(
+            "Error preparing rejection print window:",
+            error
+        );
+
+        printWindow.close();
+
+        Swal.fire(
+            "Print Error",
+            "Unable to prepare the admission rejection slip.",
+            "error"
+        );
+
+        return false;
+    }
+};
 
   const handlePrintClick = async (item) => {
     if (!item) {
@@ -657,7 +698,7 @@ const PrintAdmissionRejectionSlipPage = () => {
     return item[column.key] || "N/A";
   };
 
- const columns = [
+  const columns = [
     { key: 'serialNumber', header: 'Sr. No.', width: '60px', className: 'text-center', headerClassName: 'text-center', sortable: false },
     { key: 'applicationId', header: 'Application ID', width: '80px', className: 'text-left', headerClassName: 'text-left' },
     { key: 'candidateName', header: 'Candidate Name', width: '200px', className: 'text-left', headerClassName: 'text-left' },
@@ -679,7 +720,7 @@ const PrintAdmissionRejectionSlipPage = () => {
             Print Admission Rejection Slip
           </legend>
 
-       {state.errorMessage?.trim() && (
+          {state.errorMessage?.trim() && (
             <div className="mb-6 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm flex items-start gap-2">
               <AlertCircle size={18} className="text-red-500 mt-0.5 flex-shrink-0" />
               <span className="flex-1">{state.errorMessage}</span>
@@ -702,7 +743,7 @@ const PrintAdmissionRejectionSlipPage = () => {
                 <input
                   type="text"
                   value={state.applicationNumber}
-                  onChange={(e) => updateState({ applicationNumber: e.target.value })}
+                  onChange={(e) => updateState({ applicationNumber: e.target.value.trim() })}
                   onKeyPress={handleKeyPress}
                   placeholder="Enter application form number"
                   className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 uppercase"
@@ -730,49 +771,49 @@ const PrintAdmissionRejectionSlipPage = () => {
             </div>
           </div>
 
-         {state.hasSearched &&
- state.filteredResults.length > 0 && (
-  <div className="mt-6">
-              {state.selectedApplication && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 p-4 bg-gray-50 rounded-lg">
-                  <div>
-                    <span className="text-sm text-gray-600">Searched Application ID :</span>
-                    <span className="ml-2 font-semibold text-gray-800">{state.selectedApplication}</span>
-                  </div>
-                  <div>
-                    <span className="text-sm text-gray-600">Candidate Name :</span>
-                    <span className="ml-2 font-semibold text-gray-800">{state.selectedCandidate}</span>
-                  </div>
-                </div>
-              )}
-
-        <fieldset className='mb-4 rounded-md border border-gray-300 p-4 bg-white'>
-          <legend className={`flex items-center text-base font-semibold text-white border-2 border-gray-300 px-3 py-1.5 rounded-md ml-4 ${color}`}>
-                  {state.applicationNumber ? 'Search Results' : 'All Rejected Admissions'}
-                </legend>
-
-                {state.hasSearched ? (
-                  <FilteredTableComponent
-                    data={state.filteredResults}
-                    columns={columns}
-                    renderCell={renderCell}
-                    sortable={true}
-                    searchable={true}
-                    exportable={false}
-                    showSearch={true}
-                    tableId="admission-rejection-table"
-                    maxHeight="500px"
-                    stickyHeader={true}
-                    emptyStateMessage=""
-                  />
-                ) : (
-                  <div className="text-center py-8 text-gray-500">
-                    Enter an Application Form Number and click Search to view results
+          {state.hasSearched &&
+            state.filteredResults.length > 0 && (
+              <div className="mt-6">
+                {state.selectedApplication && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 p-4 bg-gray-50 rounded-lg">
+                    <div>
+                      <span className="text-sm text-gray-600">Searched Application ID :</span>
+                      <span className="ml-2 font-semibold text-gray-800">{state.selectedApplication}</span>
+                    </div>
+                    <div>
+                      <span className="text-sm text-gray-600">Candidate Name :</span>
+                      <span className="ml-2 font-semibold text-gray-800">{state.selectedCandidate}</span>
+                    </div>
                   </div>
                 )}
-              </fieldset>
-            </div>
-          )}
+
+                <fieldset className='mb-4 rounded-md border border-gray-300 p-4 bg-white'>
+                  <legend className={`flex items-center text-base font-semibold text-white border-2 border-gray-300 px-3 py-1.5 rounded-md ml-4 ${color}`}>
+                    {state.applicationNumber ? 'Search Results' : 'All Rejected Admissions'}
+                  </legend>
+
+                  {state.hasSearched ? (
+                    <FilteredTableComponent
+                      data={state.filteredResults}
+                      columns={columns}
+                      renderCell={renderCell}
+                      sortable={true}
+                      searchable={true}
+                      exportable={false}
+                      showSearch={true}
+                      tableId="admission-rejection-table"
+                      maxHeight="500px"
+                      stickyHeader={true}
+                      emptyStateMessage=""
+                    />
+                  ) : (
+                    <div className="text-center py-8 text-gray-500">
+                      Enter an Application Form Number and click Search to view results
+                    </div>
+                  )}
+                </fieldset>
+              </div>
+            )}
         </fieldset>
       </div>
     </div>

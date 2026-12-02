@@ -18,9 +18,11 @@ namespace Portal.Server.Controllers.ITISpecification
     public class ITISpecificationController : ControllerBase
     {
         private readonly IITISpecificationBase _base;
-        public ITISpecificationController(IITISpecificationBase iIITISpecificationBase)
+        private readonly IBase _bas;
+        public ITISpecificationController(IITISpecificationBase iIITISpecificationBase, IBase bas)
         {
             _base = iIITISpecificationBase ?? throw new ArgumentNullException(nameof(iIITISpecificationBase));
+            _bas = bas ?? throw new ArgumentNullException(nameof(bas));
         }
 
 
@@ -251,10 +253,26 @@ namespace Portal.Server.Controllers.ITISpecification
 
         [HttpGet]
         [Route("GetUserRequirements")]
-        public IActionResult GetUserRequirements(long userId, string financialYear)
+        public async Task<IActionResult> GetUserRequirementsAsync(long userId, string financialYear)
         {
             try
             {
+       //         var access = await _bas.CheckAccessAsync(
+       //    userId,
+       //    "Requirement"
+       //);
+
+       //         // 2. Block API if activity is closed
+       //         if (access == null || access.IsAllowed != 1)
+       //         {
+       //             return StatusCode(
+       //                 StatusCodes.Status403Forbidden,
+       //                 ApiResponse<object>.ErrorResponse(
+       //                     access?.ActivityStatus ?? "Activity Closed",
+       //                     403
+       //                 )
+       //             );
+       //         }
                 var result = _base.GetUserRequirements(userId, financialYear);
                 return Ok(ApiResponse<object>.SuccessResponse(result, "User requirements retrieved successfully."));
             }

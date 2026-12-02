@@ -1,747 +1,750 @@
-﻿import { useState, useEffect, useContext, useRef } from "react";
+﻿import { useState, useEffect, useContext, useRef, useMemo, useCallback } from "react";
 import { Button } from "@mui/material";
-import agent from '../../lib/api/agent';
+import agent from "../../lib/api/agent";
 import { ThemeContext } from "../Context/ThemeContext";
 import { Search } from "lucide-react";
 import Swal from "sweetalert2";
 import FilteredTableComponent from "../formcomponent/FilteredTableComponent";
 import OTPService from "../formcomponent/OTPService";
 import { ITISpecification } from "../../Endpoints_All/ITISpecification/itiSpecification";
-import { GetIsGovCollege, GetIsActivityValid } from "../../Endpoints_All/Base/masterData";
+import { GetIsActivityValid } from "../../Endpoints_All/Base/masterData";
 import DropdownComponent from "../formcomponent/DropdownComponent";
 import { TradeRequirementsExporter } from "../formcomponent/TradeRequirementsExporter";
-import { GetDPDCDetailsByCollegeRegNo } from "../../Endpoints_All/Base/Institute";
-import { GetInstituteIDByInstituteCode, GetCurrentFinancialYear } from "../../Endpoints_All/Base/Institute";
+import {
+    GetDPDCDetailsByCollegeRegNo,
+    GetInstituteIDByInstituteCode,
+    GetCurrentFinancialYear,
+} from "../../Endpoints_All/Base/Institute";
 import {
     GetInstituteAndManagementMobile,
     GetFinancialDataForPppFund,
 } from "../../Endpoints_All/ITISpecification/itiSpecification";
 import { getIp } from "../../Endpoints_All/Utils/fileUpload";
 import { useAuth } from "../../Hooks/AuthContext";
+import usePageAccess from "../../Hooks/activityManager";
 
+// ============ CONSTANTS ============
+const API_BASE_URL = ITISpecification;
+const VALIDATION_DELAY = 2000;
+const ALLOCATION_CHECK_DELAY = 500;
+const AUTOSAVE_DELAY = 5000;
+const SAVE_CONCURRENCY = 5;
+const FUND_FIELDS = ["districtFund", "ppp", "stateFund"];
+
+// TODO: hardcoded test number for UserTypeID 12 - confirm / remove before production
+const USER_TYPE_12_MOBILE = "8097070713";
+
+const EMPTY_PROPOSED = {
+    DistrictItemsCount: 0,
+    DistrictFund: 0,
+    PPPItemsCount: 0,
+    PPPFund: 0,
+    StateItemsCount: 0,
+    StateFund: 0,
+};
+
+const otpConfig = {
+    MAX_ATTEMPTS: 3,
+    RESEND_COOLDOWN: 30,
+    OTP_LENGTH: 4,
+    showDemo: true,
+};
+
+// ============ PURE HELPERS (outside component: no re-creation) ============
+const num = (v) => Number(v) || 0;
+const rowTotal = (i) => num(i.districtFund) + num(i.ppp) + num(i.stateFund);
+const districtAmount = (list) =>
+    list.reduce((s, i) => s + num(i.estimatedPrice) * num(i.districtFund), 0);
+const hasSavedOrFilled = (i) => rowTotal(i) > 0 || !!i.requirementId;
+const inr = (v) => num(v).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+
+const normalizeFinancialYear = (fy) => {
+    if (!fy) return "";
+    const parts = fy.trim().replace(/\//g, "-").split("-");
+    if (parts.length !== 2) return fy.trim();
+    let [start, end] = parts;
+    if (end.length === 2) end = start.substring(0, 2) + end; // 27 -> 2027
+    return `${start}-${end}`;
+};
+
+const addToSet = (setter, id) =>
+    setter((prev) => {
+        if (prev.has(id)) return prev;
+        const next = new Set(prev);
+        next.add(id);
+        return next;
+    });
+
+const removeFromSet = (setter, id) =>
+    setter((prev) => {
+        if (!prev.has(id)) return prev;
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+    });
+
+const runPool = async (tasks, limit) => {
+    let idx = 0;
+    const worker = async () => {
+        while (idx < tasks.length) {
+            const task = tasks[idx++];
+            await task();
+        }
+    };
+    await Promise.all(
+        Array.from({ length: Math.min(limit, tasks.length) }, worker)
+    );
+};
+
+const handleApiError = (error, defaultMessage, retryFunction = null) => {
+    let message = defaultMessage;
+    if (error?.response) {
+        message += ` Server responded with: ${error.response.status} - ${error.response.data?.Message || error.response.statusText}`;
+    } else if (error?.request) {
+        message += " No response from server. Please check your connection.";
+    } else if (error?.message) {
+        message += ` ${error.message}`;
+    }
+    const cfg = { title: "Error", text: message, icon: "error" };
+    if (retryFunction) {
+        cfg.showCancelButton = true;
+        cfg.confirmButtonText = "Retry";
+        cfg.cancelButtonText = "Cancel";
+    }
+    Swal.fire(cfg).then((r) => {
+        if (r.isConfirmed && retryFunction) retryFunction();
+    });
+};
+
+/**
+ * Rule 1: X <= Y  -> proposed fields disabled
+ * Rule 2: X > Y and D <= (X - Y) -> valid
+ * Rule 3: X > Y and D  > (X - Y) -> error popup
+ * Validates ONE row only.
+ */
+const validateRow = (item) => {
+    const x = num(item.requiredAsPerNorms);
+    const y = num(item.available);
+    const d = rowTotal(item);
+    if (x <= y) return { isValid: true, errorMessage: "" };
+    const maxAllowed = x - y;
+    if (d > maxAllowed) {
+        return {
+            isValid: false,
+            errorMessage: `Total Proposed items (${d} Qty) should not be more than actual Deficiency (Required as per norms - Available = ${maxAllowed} Qty).`,
+        };
+    }
+    return { isValid: true, errorMessage: "" };
+};
+
+const buildMasterItems = (data) => {
+    const seen = new Set();
+    const out = [];
+    data.forEach((item) => {
+        const id = `${item.ItemId}_${item.SectorID}_${item.CategoryId}`;
+        if (seen.has(id)) return;
+        seen.add(id);
+        const itemCode = item.ItemCode || "N/A";
+        const name =
+            item.NameofITem && item.ItemCode
+                ? `${item.NameofITem} (${item.ItemCode})`
+                : item.NameofITem || item.ItemCode || "Unknown Item";
+        out.push({
+            id,
+            itemId: item.ItemId,
+            sectorId: item.SectorID,
+            categoryId: item.CategoryId,
+            itemCode,
+            name,
+            sector: item.SectorName || "Unknown Sector",
+            category: item.CategoryName || "Unknown Category",
+            estimatedPrice: item.EstimatedPrice || 0,
+            documentLink: item.SpecificationDocument || "",
+            districtFund: 0,
+            ppp: 0,
+            stateFund: 0,
+            requiredAsPerNorms: 0,
+            available: 0,
+        });
+    });
+    return out;
+};
+
+/**
+ * Single-pass merge of server data into the pristine master list.
+ * Rows the user is currently editing (dirty) keep their local values;
+ * only requirementId/status are refreshed for them.
+ */
+const mergeServerData = (master, existing, currentItems, dirty) => {
+    const byKey = new Map(
+        existing.map((r) => [`${r.ItemID}_${r.SectorID}_${r.CategoryID}`, r])
+    );
+    const currentById = new Map(currentItems.map((i) => [i.id, i]));
+
+    return master.map((base) => {
+        const r = byKey.get(base.id);
+        const isDirty = dirty.has(base.id);
+        const source = isDirty && currentById.has(base.id) ? currentById.get(base.id) : base;
+
+        if (!r) return isDirty ? { ...source, requirementId: undefined, status: "" } : base;
+
+        const serverValues = {
+            districtFund: r.DistrictFund || 0,
+            ppp: r.PPP || 0,
+            stateFund: r.StateFund || 0,
+            requiredAsPerNorms: r.RequiredAsPerNorms || 0,
+            available: r.Available || 0,
+        };
+        return {
+            ...source,
+            ...(isDirty ? {} : serverValues),
+            requirementId: r.ID,
+            status: r.Status || "",
+        };
+    });
+};
+
+// ============ FUND CARD ============
+const FUND_THEMES = {
+    pink: {
+        card: "bg-pink-50 border-pink-500",
+        title: "text-pink-800",
+        iconWrap: "bg-pink-100",
+        icon: "text-pink-600",
+        badge: "text-pink-700 bg-pink-100",
+        amount: "text-pink-700",
+        divider: "border-pink-200",
+        avail: "text-pink-800 bg-pink-200",
+    },
+    yellow: {
+        card: "bg-yellow-50 border-yellow-500",
+        title: "text-yellow-800",
+        iconWrap: "bg-yellow-100",
+        icon: "text-yellow-600",
+        badge: "text-yellow-700 bg-yellow-100",
+        amount: "text-yellow-700",
+        divider: "border-yellow-200",
+        avail: "text-yellow-800 bg-yellow-200",
+    },
+    green: {
+        card: "bg-green-50 border-green-500",
+        title: "text-green-800",
+        iconWrap: "bg-green-100",
+        icon: "text-green-600",
+        badge: "text-green-700 bg-green-100",
+        amount: "text-green-700",
+        divider: "border-green-200",
+        avail: "text-green-800 bg-green-200",
+    },
+};
+
+const FundCard = ({ theme, title, items, amount, available }) => {
+    const t = FUND_THEMES[theme];
+    return (
+        <div className={`${t.card} border-l-4 rounded-lg shadow-md p-4 hover:shadow-lg transition-shadow duration-200`}>
+            <div className="flex items-center justify-between mb-3">
+                <div className={`font-bold ${t.title} text-lg`}>{title}</div>
+                <div className={`${t.iconWrap} rounded-full p-2`}>
+                    <svg className={`w-6 h-6 ${t.icon}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
+                        />
+                    </svg>
+                </div>
+            </div>
+            <div className="space-y-2 text-sm">
+                <div className="flex justify-between items-center">
+                    <span className="text-gray-600">Items:</span>
+                    <span className={`font-semibold ${t.badge} px-2 py-1 rounded`}>{items}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                    <span className="text-gray-600">Amount:</span>
+                    <span className={`font-semibold ${t.amount}`}>₹{inr(amount)}</span>
+                </div>
+                <div className={`flex justify-between items-center border-t ${t.divider} pt-2`}>
+                    <span className="text-gray-600">Available Fund:</span>
+                    <span className={`font-semibold ${t.avail} px-2 py-1 rounded`}>₹{inr(available)}</span>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+// ============ COMPONENT ============
 const TradeRequirements = ({ onBack }) => {
     const { color } = useContext(ThemeContext);
-    const printRef = useRef();
+    const { userInfo } = useAuth();
+    const userId = userInfo?.UserID;
+    const loginId = userInfo?.UserLoginID;
 
-    // ============ STATE MANAGEMENT ============
+    // Page / activity access (kept for future use - see commented gate before the JSX return)
+    const { access, load, error } = usePageAccess(userId, "Requirement");
+
+    // ---- state ----
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(false);
     const [loadingApi, setLoadingApi] = useState(false);
     const [existingRequirements, setExistingRequirements] = useState([]);
+    const [proposedTotals, setProposedTotals] = useState(EMPTY_PROPOSED);
     const [userMobile, setUserMobile] = useState("");
     const [isSubmitted, setIsSubmitted] = useState(false);
-    const [availableFund, setAvailableFund] = useState(0);
-    const [pppAvailableFund, setPppAvailableFund] = useState(0);
-    const [instituteId, setInstituteId] = useState(null);
     const [isDeclared, setIsDeclared] = useState(false);
 
-    // AUTOSAVE STATE
-    const [autoSaveStatus, setAutoSaveStatus] = useState("");
-    const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-    const lastChangeTimeRef = useRef(null);
-    const autoSaveTimerRef = useRef(null);
-    const lastAutoSaveRef = useRef(null);
+    const [availableFund, setAvailableFund] = useState(0);
+    const [fundsLoaded, setFundsLoaded] = useState(false);
+    const [pppAvailableFund, setPppAvailableFund] = useState(0);
+    const [instituteId, setInstituteId] = useState(null);
 
-    const [isGovCollege, setIsGovCollege] = useState(null);
+    const [financialYearOptions, setFinancialYearOptions] = useState([]);
+    const [financialYear, setFinancialYear] = useState("");
+
     const [isActivityValid, setIsActivityValid] = useState(null);
     const [checkingApis, setCheckingApis] = useState(false);
     const [ipAddress, setIpAddress] = useState("");
-    const { userInfo } = useAuth();
 
-    const [realTimeTotals, setRealTimeTotals] = useState({
-        DistrictItemsCount: 0,
-        DistrictFundAmount: 0,
-        PPPItemsCount: 0,
-        PPPFundAmount: 0,
-        StateItemsCount: 0,
-        StateFundAmount: 0,
-    });
+    const [autoSaveStatus, setAutoSaveStatus] = useState("");
+    const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
-    const [financialYearOptions, setFinancialYearOptions] = useState([]);
-    const [FINANCIAL_YEAR, setFinancialYear] = useState("");
-    const [selectedFinancialYear, setSelectedFinancialYear] = useState("");
-
-
-
-    // ============ OPTIMIZED VALIDATION STATE ============
-    const rowValidationTimersRef = useRef({});
     const [rowsWithValidationError, setRowsWithValidationError] = useState(new Set());
     const [rowsPendingValidation, setRowsPendingValidation] = useState(new Set());
 
-    // Track which rows user has actually edited
-    const userEditedRowsRef = useRef(new Set());
+    // ---- refs (always-latest values for timers / async code) ----
+    const itemsRef = useRef([]);
+    const masterPromiseRef = useRef(null);
+    const loadSeqRef = useRef(0);
+    const dirtyRef = useRef(new Map()); // rowId -> edit stamp
+    const stampRef = useRef(0);
+    const savingRef = useRef(false);
+    const rowTimersRef = useRef({});
+    const allocationTimerRef = useRef(null);
+    const autoSaveTimerRef = useRef(null);
 
-    const [proposedTotals, setProposedTotals] = useState({
-        DistrictItemsCount: 0,
-        DistrictFund: 0,
-        PPPItemsCount: 0,
-        PPPFund: 0,
-        StateItemsCount: 0,
-        StateFund: 0,
-    });
+    const errorRowsRef = useRef(rowsWithValidationError);
+    const pendingRowsRef = useRef(rowsPendingValidation);
+    const availableFundRef = useRef(0);
+    const fundsLoadedRef = useRef(false);
+    const isSubmittedRef = useRef(false);
+    const financialYearRef = useRef("");
+    const ipRef = useRef("");
 
-    // ============ CONSTANTS ============
-    const API_BASE_URL = ITISpecification;
-    //const FINANCIAL_YEAR = "2025-2026";
-    const VALIDATION_DELAY = 2000;
-    const AUTOSAVE_DELAY = 5000;
+    errorRowsRef.current = rowsWithValidationError;
+    pendingRowsRef.current = rowsPendingValidation;
+    availableFundRef.current = availableFund;
+    fundsLoadedRef.current = fundsLoaded;
+    isSubmittedRef.current = isSubmitted;
+    financialYearRef.current = financialYear;
+    ipRef.current = ipAddress;
 
-    //const financialYearOptions = [{ value: "2025-2026", label: "2025-2026" }];
+    // ---- derived values ----
+    // In view-only (submitted) mode, show the user's filled/saved rows first,
+    // then the remaining rows. Order is otherwise unchanged (stable sort),
+    // and editing mode never reorders so rows don't jump while typing.
+    const itemsWithCalculations = useMemo(() => {
+        const list = isSubmitted
+            ? [...items].sort(
+                (a, b) => Number(hasSavedOrFilled(b)) - Number(hasSavedOrFilled(a))
+            )
+            : items;
+        return list.map((item, index) => ({
+            ...item,
+            serialNumber: index + 1,
+            total: rowTotal(item),
+        }));
+    }, [items, isSubmitted]);
 
-    const otpConfig = {
-        MAX_ATTEMPTS: 3,
-        RESEND_COOLDOWN: 30,
-        OTP_LENGTH: 4,
-        showDemo: true,
-    };
+    const realTimeTotals = useMemo(() => {
+        const t = {
+            DistrictItemsCount: 0, DistrictFundAmount: 0,
+            PPPItemsCount: 0, PPPFundAmount: 0,
+            StateItemsCount: 0, StateFundAmount: 0,
+        };
+        items.forEach((i) => {
+            const p = num(i.estimatedPrice);
+            t.DistrictItemsCount += num(i.districtFund);
+            t.DistrictFundAmount += p * num(i.districtFund);
+            t.PPPItemsCount += num(i.ppp);
+            t.PPPFundAmount += p * num(i.ppp);
+            t.StateItemsCount += num(i.stateFund);
+            t.StateFundAmount += p * num(i.stateFund);
+        });
+        return t;
+    }, [items]);
 
-    // ============ HELPER FUNCTIONS ============
-    const getExporter = () => {
-        return new TradeRequirementsExporter(
+    const districtExceeded =
+        fundsLoaded && realTimeTotals.DistrictFundAmount > availableFund;
+
+    // ============ EXPORT ============
+    const getExporter = () =>
+        new TradeRequirementsExporter(
             userInfo,
-            FINANCIAL_YEAR,
+            financialYear,
             userInfo?.UserName || userInfo?.Institute_Name || "Institute Name"
         );
+
+    const runExport = (fn) => {
+        try {
+            fn(getExporter());
+        } catch (error) {
+            Swal.fire({ title: "Export Failed", text: error.message, icon: "warning" });
+        }
     };
-    // for yaer 
-    
-        const fetchAdmissionYear = async () => {
+    const submissionDate = existingRequirements[0]?.SubmissionDate || "";
+    const downloadExcelTemplate = () => runExport((e) => e.exportExcelTemplate(items));
+    const downloadCSV = () => runExport((e) => e.exportToExcel(items, submissionDate));
+    const downloadPDF = () => runExport((e) => e.exportToPDF(items, submissionDate));
+    const exportFilter = (data) => data.filter((i) => (i.total || 0) > 0);
+
+    // ============ API LAYER ============
+    const getMasterItems = () => {
+        if (!masterPromiseRef.current) {
+            masterPromiseRef.current = agent
+                .get(`${API_BASE_URL}/GetAllItems`)
+                .then((res) => {
+                    if (res.data?.Status === "Success" && Array.isArray(res.data.Data)) {
+                        return buildMasterItems(res.data.Data);
+                    }
+                    return [];
+                })
+                .catch((e) => {
+                    masterPromiseRef.current = null; // allow retry
+                    throw e;
+                });
+        }
+        return masterPromiseRef.current;
+    };
+
+    const fetchExisting = async (uid, fy) => {
+        const res = await agent.get(`${API_BASE_URL}/GetUserRequirements`, {
+            params: { userId: uid, financialYear: fy },
+        });
+        return res.data?.Status === "Success" && Array.isArray(res.data.Data)
+            ? res.data.Data
+            : [];
+    };
+
+    const fetchTotals = async (uid, fy) => {
+        const res = await agent.get(`${API_BASE_URL}/GetProposedTotals`, {
+            params: { userId: uid, financialYear: fy },
+        });
+        return res.data?.Status === "Success"
+            ? res.data.Data?.[0] || EMPTY_PROPOSED
+            : EMPTY_PROPOSED;
+    };
+
+    const resetEditingState = () => {
+        Object.values(rowTimersRef.current).forEach(clearTimeout);
+        rowTimersRef.current = {};
+        clearTimeout(allocationTimerRef.current);
+        clearTimeout(autoSaveTimerRef.current);
+        dirtyRef.current = new Map();
+        setRowsWithValidationError(new Set());
+        setRowsPendingValidation(new Set());
+        setHasUnsavedChanges(false);
+        setAutoSaveStatus("");
+    };
+
+    /** ONE load path: master + existing + totals in parallel, merged once. */
+    const loadAll = useCallback(
+        async (fy) => {
+            if (!userId || !fy) return;
+            const seq = ++loadSeqRef.current;
+            setLoadingApi(true);
             try {
-                //const res = await agent.get(GetCurrentAdmissionYear);
-                const res = await agent.get(GetCurrentFinancialYear);
+                const [master, existing, totals] = await Promise.all([
+                    getMasterItems(),
+                    fetchExisting(userId, fy),
+                    fetchTotals(userId, fy),
+                ]);
+                if (seq !== loadSeqRef.current) return; // stale response
 
-                const data = res.data?.Data || [];
+                resetEditingState();
+                const merged = mergeServerData(master, existing, [], new Map());
+                itemsRef.current = merged;
+                setItems(merged);
+                setExistingRequirements(existing);
+                setProposedTotals(totals);
 
-                const options = data.map(item => ({
-                    value: item.YearDisplayName,   
-                    label: item.YearDisplayName
-                }));
+                const submitted = existing.some((r) => r.Status === "Submitted");
+                setIsSubmitted(submitted);
 
-                setFinancialYearOptions(options);
-
-                // Set current year automatically
-                const currentYear = data.find(x => x.isCurrent);
-
-                if (currentYear) {
-                    const year = currentYear.YearDisplayName;
-                    setFinancialYear(currentYear.YearDisplayName);
-                    setSelectedFinancialYear(currentYear.YearDisplayName);
-                    return year;
-
-
-                   // await loadProposedTotals(userInfo.UserID, currentYear.YearDisplayName);
+                if (master.length === 0) {
+                    Swal.fire({ title: "No Data Found", text: "No items were found in the database.", icon: "info" });
+                } else if (submitted) {
+                    Swal.fire({
+                        title: "View Only Mode",
+                        text: "These requirements have been submitted and cannot be edited. Please contact DVET (desk 07) to unlock for editing.",
+                        icon: "info",
+                    });
                 }
-                return null;
-
             } catch (error) {
+                if (seq !== loadSeqRef.current) return;
+                console.error("Error loading trade requirements:", error);
+                itemsRef.current = [];
+                setItems([]);
+                handleApiError(error, "Failed to load trade requirements.", () => loadAll(fy));
+            } finally {
+                if (seq === loadSeqRef.current) setLoadingApi(false);
             }
-        };
+        },
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [userId]
+    );
 
-       
-    const isRowFullyFilled = (item) =>
-        (item.districtFund || 0) > 0 ||
-        (item.ppp || 0) > 0 ||
-        (item.stateFund || 0) > 0;
-
-    const checkSubmissionStatus = (requirementsData) => {
-        const hasSubmitted = requirementsData.some((req) => req.Status === "Submitted");
-        setIsSubmitted(hasSubmitted);
-        return hasSubmitted;
+    /** Light refresh after save: keeps rows the user is still editing. */
+    const refreshAfterSave = async (fy) => {
+        const seq = loadSeqRef.current;
+        const [master, existing, totals] = await Promise.all([
+            getMasterItems(),
+            fetchExisting(userId, fy),
+            fetchTotals(userId, fy),
+        ]);
+        if (seq !== loadSeqRef.current) return;
+        const merged = mergeServerData(master, existing, itemsRef.current, dirtyRef.current);
+        itemsRef.current = merged;
+        setItems(merged);
+        setExistingRequirements(existing);
+        setProposedTotals(totals);
+        setIsSubmitted(existing.some((r) => r.Status === "Submitted"));
     };
 
-    const calculateRealTimeTotals = (currentItems) => {
-        const totals = {
-            DistrictItemsCount: 0,
-            DistrictFundAmount: 0,
-            PPPItemsCount: 0,
-            PPPFundAmount: 0,
-            StateItemsCount: 0,
-            StateFundAmount: 0,
-        };
+    // ============ SAVE ============
+    const buildPayload = (item, fy, operation) => ({
+        UserID: userId,
+        CollegeID: loginId,
+        ItemID: item.itemId,
+        SectorID: item.sectorId,
+        CategoryID: item.categoryId,
+        DistrictFund: num(item.districtFund),
+        PPP: num(item.ppp),
+        StateFund: num(item.stateFund),
+        RequiredAsPerNorms: num(item.requiredAsPerNorms),
+        Available: num(item.available),
+        FinancialYear: fy,
+        IPAddress: ipRef.current,
+        ...(operation ? { Operation: operation } : {}),
+    });
 
-        currentItems.forEach((item) => {
-            const estimatedPrice = Number(item.estimatedPrice) || 0;
-            totals.DistrictItemsCount += Number(item.districtFund) || 0;
-            totals.DistrictFundAmount += estimatedPrice * (Number(item.districtFund) || 0);
-            totals.PPPItemsCount += Number(item.ppp) || 0;
-            totals.PPPFundAmount += estimatedPrice * (Number(item.ppp) || 0);
-            totals.StateItemsCount += Number(item.stateFund) || 0;
-            totals.StateFundAmount += estimatedPrice * (Number(item.stateFund) || 0);
+    /** Posts rows with limited parallelism. Clears dirty flag only if row wasn't edited meanwhile. */
+    const saveRows = async (rows, { fy, operation } = {}) => {
+        const stamps = new Map(rows.map((r) => [r.id, dirtyRef.current.get(r.id)]));
+        let saved = 0, deleted = 0, failed = 0, firstError = "";
+
+        const tasks = rows.map((item) => async () => {
+            try {
+                const res = await agent.post(
+                    `${API_BASE_URL}/SaveSingleRequirement`,
+                    buildPayload(item, fy, operation)
+                );
+                if (res.data?.Status === "Success") {
+                    res.data.Action === "DELETED" ? deleted++ : saved++;
+                    if (dirtyRef.current.get(item.id) === stamps.get(item.id)) {
+                        dirtyRef.current.delete(item.id);
+                    }
+                } else {
+                    failed++;
+                    firstError ||= res.data?.Message || "";
+                }
+            } catch (e) {
+                failed++;
+                firstError ||= e?.response?.data?.Message || e?.message || "";
+                console.error(`Error saving item ${item.itemId}:`, e);
+            }
         });
 
-        return totals;
+        await runPool(tasks, SAVE_CONCURRENCY);
+        return { saved, deleted, failed, firstError };
     };
 
-    // ============ CORE VALIDATION LOGIC - ONLY FOR SINGLE ROW ============
-    /**
-     * FINAL CORRECTED VALIDATION LOGIC
-     * Rule 1: If X <= Y, disable proposed fields
-     * Rule 2: If X > Y AND D > (X - Y), NO popup (valid)
-     * Rule 3: If X > Y AND D <= (X - Y), SHOW error popup
-     * 
-     * CRITICAL: This validates ONLY ONE ROW at a time
-     */
-    const validateRow = (item) => {
-        const x = Number(item.requiredAsPerNorms) || 0;
-        const y = Number(item.available) || 0;
-        const a = Number(item.districtFund) || 0;
-        const b = Number(item.ppp) || 0;
-        const c = Number(item.stateFund) || 0;
-        const d = a + b + c;
+    const getAllItemsWithChanges = () => itemsRef.current.filter(hasSavedOrFilled);
 
-
-        // Rule 1: If X <= Y, disable fields
-        if (x <= y) {
-            return {
-                isValid: true,
-                shouldDisable: true,
-                errorMessage: "",
-            };
-        }
-
-        // Rule 2 & 3: If X > Y
-        const maxAllowed = x - y;
-
-        // SHOW POPUP when D <= maxAllowed
-        if (d > maxAllowed) {
-            return {
-                isValid: false,
-                shouldDisable: false,
-                errorMessage: `Total Proposed items (${d} Qty) should not be more than 
-                 actual Deficiency (Required as per norms - Available = ${maxAllowed} Qty).`,
-            };
-        }
-
-        // Valid: D > maxAllowed (no popup)
-        return {
-            isValid: true,
-            shouldDisable: false,
-            errorMessage: "",
-        };
+    /** Dirty rows that are worth sending; prunes the rest. */
+    const collectDirtyRows = () => {
+        const rows = [];
+        itemsRef.current.forEach((i) => {
+            if (!dirtyRef.current.has(i.id)) return;
+            if (hasSavedOrFilled(i)) rows.push(i);
+            else dirtyRef.current.delete(i.id);
+        });
+        return rows;
     };
 
-    /**
-     * CRITICAL: Validate ONLY the specific row user edited, with updated data
-     */
+    const isDataValid = () =>
+        errorRowsRef.current.size === 0 &&
+        pendingRowsRef.current.size === 0 &&
+        fundsLoadedRef.current &&
+        districtAmount(itemsRef.current) <= availableFundRef.current;
+
+    // ---- autosave ----
+    const performAutoSave = async () => {
+        if (isSubmittedRef.current || savingRef.current || !userId) return;
+        const rows = collectDirtyRows();
+        if (rows.length === 0) {
+            setHasUnsavedChanges(false);
+            return;
+        }
+        if (!isDataValid()) return; // re-scheduled when validation settles
+
+        const fy = financialYearRef.current;
+        savingRef.current = true;
+        setAutoSaveStatus("saving");
+        let result = null;
+        try {
+            result = await saveRows(rows, { fy });
+            if (result.saved + result.deleted > 0) {
+                await refreshAfterSave(fy);
+                setAutoSaveStatus("saved");
+                setTimeout(() => setAutoSaveStatus(""), 3000);
+            } else {
+                setAutoSaveStatus("");
+            }
+        } catch (error) {
+            console.error("Autosave error:", error);
+            setAutoSaveStatus("");
+        } finally {
+            savingRef.current = false;
+            setHasUnsavedChanges(dirtyRef.current.size > 0);
+            if (dirtyRef.current.size > 0 && result && result.failed === 0) scheduleAutoSave();
+        }
+    };
+
+    function scheduleAutoSave() {
+        clearTimeout(autoSaveTimerRef.current);
+        if (isSubmittedRef.current) return;
+        autoSaveTimerRef.current = setTimeout(performAutoSave, AUTOSAVE_DELAY);
+    }
+
+    // ============ VALIDATION ============
+    const clearRowValidation = (rowId) => {
+        if (rowTimersRef.current[rowId]) {
+            clearTimeout(rowTimersRef.current[rowId]);
+            delete rowTimersRef.current[rowId];
+        }
+        removeFromSet(setRowsWithValidationError, rowId);
+        removeFromSet(setRowsPendingValidation, rowId);
+    };
+
     const validateRowWithUpdatedData = (rowId, updatedItem) => {
-
-        const validation = validateRow(updatedItem);
-
-        // Remove from pending validation
-        setRowsPendingValidation((prev) => {
-            const newSet = new Set(prev);
-            newSet.delete(rowId);
-            return newSet;
-        });
-
-        if (!validation.isValid) {
-            // Mark row as having error
-            setRowsWithValidationError((prev) => {
-                const newSet = new Set(prev);
-                newSet.add(rowId);
-                return newSet;
-            });
-
-            // Show popup when D <= (X - Y)
+        delete rowTimersRef.current[rowId];
+        removeFromSet(setRowsPendingValidation, rowId);
+        const v = validateRow(updatedItem);
+        if (!v.isValid) {
+            addToSet(setRowsWithValidationError, rowId);
             Swal.fire({
                 title: "Validation Error",
-                text: validation.errorMessage,
+                text: v.errorMessage,
                 icon: "warning",
                 confirmButtonText: "OK",
                 confirmButtonColor: "#d33",
             });
         } else {
-            // Clear error if exists
-            setRowsWithValidationError((prev) => {
-                const newSet = new Set(prev);
-                newSet.delete(rowId);
-                return newSet;
-            });
+            removeFromSet(setRowsWithValidationError, rowId);
+            // pending flag cleared -> autosave may now proceed
+            pendingRowsRef.current = new Set([...pendingRowsRef.current].filter((id) => id !== rowId));
+            scheduleAutoSave();
         }
     };
 
-    /**
-     * CRITICAL: Only validate rows that user has ACTUALLY EDITED
-     * NO LOOP - Only check if any edited row has errors
-     */
-    const isDataValidForAutosave = () => {
+    const checkDistrictAllocation = (editedRowId) => {
+        if (!fundsLoadedRef.current) return;
+        const total = districtAmount(itemsRef.current);
+        const available = availableFundRef.current;
+        if (total <= available) return;
 
-        // Don't save if any row has validation errors
-        if (rowsWithValidationError.size > 0) {
-            return false;
-        }
-
-        // Don't save if any row is pending validation
-        if (rowsPendingValidation.size > 0) {
-            return false;
-        }
-
-        return true;
-    };
-
-    // ============ INPUT CHANGE HANDLER - ONLY VALIDATES EDITED ROW ============
-    /**
-     * CRITICAL: Only validate the SPECIFIC ROW user is editing
-     * NO LOOP through all rows
-     */
-    const handleInputChange = (rowId, field, value) => {
-
-        const numericValue = value === "" ? 0 : parseFloat(value) || 0;
-
-        // CRITICAL: Track that user has edited this specific row
-        userEditedRowsRef.current.add(rowId);
-
-        // Store the updated item to use for validation
-        let updatedItemForValidation = null;
-
-        setItems((prevItems) => {
-            const updatedItems = prevItems.map((item) => {
-                if (item.id !== rowId) return item;
-
-                // Create updated item with new value
-                //const updated = { ...item, [field]: numericValue };
-
-                let updated = { ...item, [field]: numericValue };
-                if (field === "requiredAsPerNorms") {
-                    updated = {
-                        ...updated,
-                        districtFund: 0,
-                        ppp: 0,
-                        stateFund: 0,
-                    };
-                }
-
-                // Store for validation outside setState
-                updatedItemForValidation = updated;
-
-                const x = Number(updated.requiredAsPerNorms) || 0;
-                const y = Number(updated.available) || 0;
-
-                // Reset proposed fields when X <= Y
-                if (
-                    (field === "requiredAsPerNorms" || field === "available") &&
-                    x <= y
-                ) {
-                    // Clear timers for THIS ROW ONLY
-                    if (rowValidationTimersRef.current[rowId]) {
-                        clearTimeout(rowValidationTimersRef.current[rowId]);
-                        delete rowValidationTimersRef.current[rowId];
-                    }
-
-                    // Clear validation states for THIS ROW ONLY
-                    setRowsWithValidationError((prev) => {
-                        const newSet = new Set(prev);
-                        newSet.delete(rowId);
-                        return newSet;
-                    });
-                    setRowsPendingValidation((prev) => {
-                        const newSet = new Set(prev);
-                        newSet.delete(rowId);
-                        return newSet;
-                    });
-
-                    // Reset proposed fields if no saved data
-                    if (!item.requirementId) {
-                        updatedItemForValidation = {
-                            ...updated,
-                            districtFund: 0,
-                            ppp: 0,
-                            stateFund: 0,
-                        };
-                        return updatedItemForValidation;
-                    }
-                }
-
-                return updated;
-            });
-
-            return updatedItems;
-        });
-
-        // CRITICAL: Use the updated item for validation, not old state
-        if (!updatedItemForValidation) return;
-
-        const x = Number(updatedItemForValidation.requiredAsPerNorms) || 0;
-        const y = Number(updatedItemForValidation.available) || 0;
-
-        // Set up delayed validation ONLY for THIS ROW when X > Y
-        if (
-            (field === "districtFund" || field === "ppp" || field === "stateFund") &&
-            x > y
-        ) {
-
-            // Clear existing timer for THIS ROW ONLY
-            if (rowValidationTimersRef.current[rowId]) {
-                clearTimeout(rowValidationTimersRef.current[rowId]);
-            }
-
-            // Clear previous error state for THIS ROW ONLY
-            setRowsWithValidationError((prev) => {
-                const newSet = new Set(prev);
-                newSet.delete(rowId);
-                return newSet;
-            });
-
-            // Mark THIS ROW as pending validation
-            setRowsPendingValidation((prev) => {
-                const newSet = new Set(prev);
-                newSet.add(rowId);
-                return newSet;
-            });
-
-            // Capture the updated item in closure
-            const itemToValidate = { ...updatedItemForValidation };
-
-            // CRITICAL: Validate ONLY THIS ROW after 5 seconds
-            rowValidationTimersRef.current[rowId] = setTimeout(() => {
-                validateRowWithUpdatedData(rowId, itemToValidate);
-            }, VALIDATION_DELAY);
-        } else if (field === "requiredAsPerNorms" || field === "available") {
-            // Clear timer for THIS ROW ONLY when X or Y changes
-            if (rowValidationTimersRef.current[rowId]) {
-                clearTimeout(rowValidationTimersRef.current[rowId]);
-                delete rowValidationTimersRef.current[rowId];
-            }
-
-            // Clear validation states for THIS ROW ONLY
-            setRowsWithValidationError((prev) => {
-                const newSet = new Set(prev);
-                newSet.delete(rowId);
-                return newSet;
-            });
-            setRowsPendingValidation((prev) => {
-                const newSet = new Set(prev);
-                newSet.delete(rowId);
-                return newSet;
-            });
-        }
-
-        // Trigger autosave
-        setHasUnsavedChanges(true);
-        lastChangeTimeRef.current = Date.now();
-    };
-
-    // ============ AUTOSAVE LOGIC ============
-    useEffect(() => {
-        if (isSubmitted || !userInfo.UserID) return;
-        if (items.length === 0) return;
-
-        if (!isDataValidForAutosave()) {
-            return;
-        }
-
-        const now = Date.now();
-        lastChangeTimeRef.current = now;
-
-        if (autoSaveTimerRef.current) {
-            clearTimeout(autoSaveTimerRef.current);
-        }
-
-        autoSaveTimerRef.current = setTimeout(() => {
-            performAutoSave();
-        }, AUTOSAVE_DELAY);
-
-        return () => {
-            if (autoSaveTimerRef.current) {
-                clearTimeout(autoSaveTimerRef.current);
-            }
-        };
-    }, [items, isSubmitted, userInfo.UserID, rowsWithValidationError, rowsPendingValidation]);
-
-    const performAutoSave = async () => {
-        if (!isDataValidForAutosave()) {
-            setHasUnsavedChanges(true);
-            return;
-        }
-
-        const now = Date.now();
-        const lastChange = lastChangeTimeRef.current;
-
-        if (!lastChange || now - lastChange > 60000) {
-            setHasUnsavedChanges(false);
-            return;
-        }
-
-        if (!hasUnsavedChanges) return;
-
-        const itemsToSave = getAllItemsWithChanges();
-        if (itemsToSave.length === 0) {
-            setHasUnsavedChanges(false);
-            return;
-        }
-
-        try {
-            setAutoSaveStatus("saving");
-            let savedCount = 0;
-
-            for (const item of itemsToSave) {
-                try {
-                    const requestData = {
-                        UserID: userInfo.UserID,
-                        CollegeID: userInfo.UserLoginID,
-                        ItemID: item.itemId,
-                        SectorID: item.sectorId,
-                        CategoryID: item.categoryId,
-                        DistrictFund: item.districtFund || 0,
-                        PPP: item.ppp || 0,
-                        StateFund: item.stateFund || 0,
-                        RequiredAsPerNorms: item.requiredAsPerNorms || 0,
-                        Available: item.available || 0,
-                        FinancialYear: FINANCIAL_YEAR,
-                        IPAddress: ipAddress,
-                    };
-
-                    const response = await agent.post(
-                        `${API_BASE_URL}/SaveSingleRequirement`,
-                        requestData
-                    );
-
-                    if (response.data.Status === "Success") {
-                        savedCount++;
-                    }
-                } catch (error) {
-                    console.error(`Error autosaving item ${item.itemId}:`, error);
-                }
-            }
-
-            if (savedCount > 0) {
-                lastAutoSaveRef.current = Date.now();
-                setAutoSaveStatus("saved");
-                setHasUnsavedChanges(false);
-
-                setTimeout(() => {
-                    setAutoSaveStatus("");
-                }, 3000);
-
-                await loadExistingRequirements(userInfo.UserID,FINANCIAL_YEAR);
-                await loadProposedTotals(userInfo.UserID);
-            }
-        } catch (error) {
-            console.error("Autosave error:", error);
-            setAutoSaveStatus("");
-        }
-    };
-
-    // ============ DATA LOADING FUNCTIONS ============
-    const initializeComponent = async () => {
-        
-        const financialYear = await fetchAdmissionYear();
-
-        if (userInfo?.UserID && financialYear) {
-            await loadTradeRequirements(financialYear);
-            
-           // Requirements(financialYear);
-            
-
-           // setTimeout(async () => {
-                await loadExistingRequirements(userInfo?.UserID, financialYear);
-                await loadProposedTotals(userInfo?.UserID, financialYear);
-
-           // }, 500);
-        } else if (!financialYear) {
-            Swal.fire({
-                title: "Session Error",
-                text: "User session not found. Please login again.",
-                icon: "error",
-            });
-        }
-    };
-
-    const loadTradeRequirements = async () => {
-        setLoadingApi(true);
-        try {
-            const response = await agent.get(`${API_BASE_URL}/GetAllItems`);
-
-            if (response.data.Status === "Success" && response.data.Data) {
-                const uniqueItems = [];
-                const seenKeys = new Set();
-
-                response.data.Data.forEach((item) => {
-                    const uniqueKey = `${item.ItemId}_${item.SectorID}_${item.CategoryId}`;
-
-                    if (!seenKeys.has(uniqueKey)) {
-                        seenKeys.add(uniqueKey);
-
-                        const itemCode = item.ItemCode || "N/A";
-                        const itemName =
-                            item.NameofITem && item.ItemCode
-                                ? `${item.NameofITem} (${item.ItemCode})`
-                                : item.NameofITem || item.ItemCode || "Unknown Item";
-
-                        uniqueItems.push({
-                            id: uniqueKey,
-                            itemId: item.ItemId,
-                            sectorId: item.SectorID,
-                            categoryId: item.CategoryId,
-                            itemCode: itemCode,
-                            name: itemName,
-                            sector: item.SectorName || "Unknown Sector",
-                            category: item.CategoryName || "Unknown Category",
-                            estimatedPrice: item.EstimatedPrice || 0,
-                            documentLink: item.SpecificationDocument || "",
-                            districtFund: 0,
-                            ppp: 0,
-                            stateFund: 0,
-                            requiredAsPerNorms: 0,
-                            available: 0,
-                        });
-                    }
-                });
-
-                setItems(uniqueItems);
-            } else {
-                setItems([]);
-                Swal.fire({
-                    title: "No Data Found",
-                    text: "No items were found in the database.",
-                    icon: "info",
-                });
-            }
-        } catch (error) {
-            console.error("Error loading trade requirements:", error);
-            handleApiError(error, "Failed to load trade requirements", () =>
-                loadTradeRequirements()
+        Swal.fire({
+            title: "Allocation Exceeded",
+            html: `
+                <div style="text-align:center; line-height:1.8;">
+                    <p><b>Available Balance:</b>
+                        <span style="color:#198754; font-weight:bold;">₹ ${available.toFixed(2)}</span></p>
+                    <hr style="margin:10px 0;" />
+                    <p><b>Proposed District Fund:</b>
+                        <span style="color:#d33; font-weight:bold;">₹ ${total.toFixed(2)}</span></p>
+                    <p><b>Excess Amount:</b>
+                        <span style="color:#d33; font-weight:bold;">₹ ${(total - available).toFixed(2)}</span></p>
+                    <p style="color:#d33; margin-top:10px;">
+                        Proposed district fund exceeds the available balance.
+                        Please reduce the allocation to continue.
+                    </p>
+                </div>`,
+            icon: "warning",
+            confirmButtonText: "OK",
+            confirmButtonColor: "#d33",
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+        }).then((result) => {
+            if (!result.isConfirmed || !editedRowId) return;
+            const next = itemsRef.current.map((i) =>
+                i.id === editedRowId ? { ...i, districtFund: 0 } : i
             );
-            setItems([]);
-        } finally {
-            setLoadingApi(false);
+            itemsRef.current = next;
+            setItems(next);
+            clearRowValidation(editedRowId);
+            dirtyRef.current.set(editedRowId, ++stampRef.current);
+            setHasUnsavedChanges(true);
+            scheduleAutoSave();
+        });
+    };
+
+    // ============ INPUT HANDLER ============
+    const handleInputChange = (rowId, field, value) => {
+        if (isSubmittedRef.current) return;
+
+        const numeric = value === "" ? 0 : Math.max(0, parseFloat(value) || 0);
+        const prev = itemsRef.current;
+        const idx = prev.findIndex((i) => i.id === rowId);
+        if (idx < 0) return;
+
+        // compute synchronously from the ref - no side effects in setState updaters
+        let updated = { ...prev[idx], [field]: numeric };
+        if (field === "requiredAsPerNorms") {
+            updated = { ...updated, districtFund: 0, ppp: 0, stateFund: 0 };
+        } else if (
+            field === "available" &&
+            num(updated.requiredAsPerNorms) <= num(updated.available) &&
+            !updated.requirementId
+        ) {
+            updated = { ...updated, districtFund: 0, ppp: 0, stateFund: 0 };
         }
-    };
 
-    const loadExistingRequirements = async (userId, financialYear) => {
-        try {
-            const response = await agent.get(`${API_BASE_URL}/GetUserRequirements`, {
-                params: {
-                    userId: userId,
-                    financialYear: financialYear, //FINANCIAL_YEAR
-                },
-            });
+        const next = prev.slice();
+        next[idx] = updated;
+        itemsRef.current = next;
+        setItems(next);
 
-            if (response.data.Status === "Success") {
-                const requirementsData = Array.isArray(response.data.Data)
-                    ? response.data.Data
-                    : [];
-                setExistingRequirements(requirementsData);
+        dirtyRef.current.set(rowId, ++stampRef.current);
+        setHasUnsavedChanges(true);
 
-                const submitted = checkSubmissionStatus(requirementsData);
+        // ---- per-row validation ----
+        const x = num(updated.requiredAsPerNorms);
+        const y = num(updated.available);
+        clearRowValidation(rowId);
 
-                if (requirementsData.length > 0) {
-                    setItems((prevItems) =>
-                        prevItems.map((item) => {
-                            const existing = requirementsData.find(
-                                (req) =>
-                                    req.ItemID === item.itemId &&
-                                    req.SectorID === item.sectorId &&
-                                    req.CategoryID === item.categoryId
-                            );
-
-                            if (existing) {
-                                // DON'T mark as edited on load - only on user input
-                                // This prevents validation on page load
-
-                                return {
-                                    ...item,
-                                    districtFund: existing.DistrictFund || 0,
-                                    ppp: existing.PPP || 0,
-                                    stateFund: existing.StateFund || 0,
-                                    requiredAsPerNorms: existing.RequiredAsPerNorms || 0,
-                                    available: existing.Available || 0,
-                                    requirementId: existing.ID,
-                                    status: existing.Status || "",
-                                };
-                            }
-                            return item;
-                        })
-                    );
-
-                    if (submitted) {
-                        Swal.fire({
-                            title: "View Only Mode",
-                            text: "These requirements have been submitted and cannot be edited. Please contact DVET (desk 07) to unlock for editing.",
-                            icon: "info",
-                            confirmButtonText: "OK",
-                        });
-                    }
-                }
-            } else {
-                setExistingRequirements([]);
-                setIsSubmitted(false);
-            }
-        } catch (error) {
-            console.error("Error loading existing requirements:", error);
-            setExistingRequirements([]);
-            setIsSubmitted(false);
+        if (x > y && field !== "requiredAsPerNorms") {
+            addToSet(setRowsPendingValidation, rowId);
+            pendingRowsRef.current = new Set(pendingRowsRef.current).add(rowId);
+            const snapshot = { ...updated };
+            rowTimersRef.current[rowId] = setTimeout(
+                () => validateRowWithUpdatedData(rowId, snapshot),
+                VALIDATION_DELAY
+            );
         }
-    };
 
-    const loadProposedTotals = async (userId, financialYear) => {
-        try {
-            const response = await agent.get(`${API_BASE_URL}/GetProposedTotals`, {
-                params: { userId, financialYear: FINANCIAL_YEAR || financialYear },
-            });
-
-            if (response.data.Status === "Success") {
-                setProposedTotals(
-                    response.data.Data[0] || {
-                        DistrictItemsCount: 0,
-                        DistrictFund: 0,
-                        PPPItemsCount: 0,
-                        PPPFund: 0,
-                        StateItemsCount: 0,
-                        StateFund: 0,
-                    }
-                );
-            }
-        } catch (error) {
-            console.error("Error loading proposed totals:", error);
+        // ---- district allocation ----
+        if (field === "districtFund") {
+            clearTimeout(allocationTimerRef.current);
+            allocationTimerRef.current = setTimeout(
+                () => checkDistrictAllocation(rowId),
+                ALLOCATION_CHECK_DELAY
+            );
         }
+
+        scheduleAutoSave();
     };
 
-    const checkCollegeAndActivity = async () => {
-        if (!userInfo?.UserLoginID) return;
-
-        setCheckingApis(true);
-        try {
-            const [govCollegeResponse, activityResponse] = await Promise.all([
-                //agent.get(`${API_BASE_URL}/GetIsGovCollege?CollegeID=${userInfo.UserLoginID}`),
-                //agent.get(
-                //    `${API_BASE_URL}/GetIsActivityValid?ActivityName=TradeRequirementsSubmit`
-                //),
-                agent.get(`${GetIsGovCollege}?CollegeID=${userInfo?.UserID}&UserLoginID=${userInfo?.UserLoginID}`),
-                agent.get(
-                    `${GetIsActivityValid}?ActivityName=TradeRequirementsSubmit`
-                ),
-            ]);
-
-            if (
-                govCollegeResponse.data.Status === "Success" &&
-                govCollegeResponse.data.Data?.length > 0
-            ) {
-                setIsGovCollege(govCollegeResponse.data.Data[0].IsGovCollege);
-            }
-
-            if (
-                activityResponse.data.Status === "Success" &&
-                activityResponse.data.Data?.length > 0
-            ) {
-                setIsActivityValid(activityResponse.data.Data[0].IsValid);
-            }
-        } catch (error) {
-            console.error("Error checking college and activity:", error);
-            setIsGovCollege(null);
-            setIsActivityValid(0);
-        } finally {
-            setCheckingApis(false);
-        }
-    };
-
-    // ============ SAVE & SUBMIT HANDLERS ============
-    const getAllItemsWithChanges = () => {
-        return itemsWithCalculations.filter(
-            (item) => (item.total || 0) > 0 || item.requirementId
-        );
-    };
-
+    // ============ MANUAL SAVE ============
     const handleSave = async () => {
         if (rowsWithValidationError.size > 0 || rowsPendingValidation.size > 0) {
             Swal.fire({
@@ -751,203 +754,59 @@ const TradeRequirements = ({ onBack }) => {
             });
             return;
         }
-
-        if (!isDataValidForAutosave()) {
+        if (!isDataValid()) {
             Swal.fire({
                 title: "Validation Error",
-                text: "Please ensure all data is valid before saving.",
+                text: "Please ensure all data is valid before saving. Proposed District Fund must be less than or equal to the Available Fund.",
                 icon: "warning",
             });
             return;
         }
+        clearTimeout(autoSaveTimerRef.current);
 
-        const itemsToSave = getAllItemsWithChanges();
-        if (itemsToSave.length === 0) {
+        const rows = collectDirtyRows();
+        if (rows.length === 0) {
+            setHasUnsavedChanges(false);
             Swal.fire({
                 title: "No Changes to Save",
-                text: "No changes detected. Please modify at least one item.",
+                text: "All changes are already saved.",
                 icon: "info",
             });
             return;
         }
 
+        const fy = financialYearRef.current;
         try {
             setLoading(true);
-            let savedCount = 0;
-            let deletedCount = 0;
-            let failedCount = 0;
+            const { saved, deleted, failed } = await saveRows(rows, { fy });
+            await refreshAfterSave(fy);
+            setHasUnsavedChanges(dirtyRef.current.size > 0);
 
-            for (const item of itemsToSave) {
-                try {
-                    const requestData = {
-                        UserID: userInfo.UserID,
-                        CollegeID: userInfo.UserLoginID,
-                        ItemID: item.itemId,
-                        SectorID: item.sectorId,
-                        CategoryID: item.categoryId,
-                        DistrictFund: item.districtFund || 0,
-                        PPP: item.ppp || 0,
-                        StateFund: item.stateFund || 0,
-                        RequiredAsPerNorms: item.requiredAsPerNorms || 0,
-                        Available: item.available || 0,
-                        FinancialYear: FINANCIAL_YEAR,
-                        IPAddress: ipAddress,
-                    };
-
-                    const response = await agent.post(
-                        `${API_BASE_URL}/SaveSingleRequirement`,
-                        requestData
-                    );
-
-                    if (response.data.Status === "Success") {
-                        if (response.data.Action === "DELETED") {
-                            deletedCount++;
-                        } else {
-                            savedCount++;
-                        }
-                    } else {
-                        failedCount++;
-                    }
-                } catch (error) {
-                    failedCount++;
-                    console.error(`Error saving item ${item.itemId}:`, error);
-                }
-            }
-
-            await loadExistingRequirements(userInfo?.UserID,FINANCIAL_YEAR);
-            await loadProposedTotals(userInfo?.UserID);
-
-            if (savedCount > 0 || deletedCount > 0) {
-                lastAutoSaveRef.current = Date.now();
-                setHasUnsavedChanges(false);
-
-                let message = "";
-                if (savedCount > 0 && deletedCount > 0) {
-                    message = `Successfully saved ${savedCount} items and cleared ${deletedCount} items`;
-                } else if (savedCount > 0) {
-                    message = `Successfully saved ${savedCount} items`;
-                } else if (deletedCount > 0) {
-                    message = `Successfully cleared ${deletedCount} items`;
-                }
-                if (failedCount > 0) {
-                    message += ` (${failedCount} failed)`;
-                }
-
+            if (saved + deleted > 0) {
+                const parts = [];
+                if (saved) parts.push(`saved ${saved} items`);
+                if (deleted) parts.push(`cleared ${deleted} items`);
+                let message = `Successfully ${parts.join(" and ")}`;
+                if (failed) message += ` (${failed} failed)`;
                 Swal.fire({
                     title: "Save Complete!",
                     text: message,
-                    icon: savedCount + deletedCount === itemsToSave.length ? "success" : "warning",
+                    icon: saved + deleted === rows.length ? "success" : "warning",
                     timer: 2000,
                     showConfirmButton: false,
                 });
             } else {
-                Swal.fire({
-                    title: "Save Failed",
-                    text: "No items were saved successfully.",
-                    icon: "error",
-                });
+                Swal.fire({ title: "Save Failed", text: "No items were saved successfully.", icon: "error" });
             }
         } catch (error) {
             console.error("Error saving:", error);
-            Swal.fire({
-                title: "Save Failed",
-                text: "An error occurred while saving requirements.",
-                icon: "error",
-            });
+            Swal.fire({ title: "Save Failed", text: "An error occurred while saving requirements.", icon: "error" });
         } finally {
             setLoading(false);
         }
     };
 
-    // const handleSubmit = async () => {
-    //     if (rowsWithValidationError.size > 0 || rowsPendingValidation.size > 0) {
-    //         Swal.fire({
-    //             title: "Invalid Data",
-    //             text: "Please correct highlighted rows before submitting or wait for validation to complete.",
-    //             icon: "warning",
-    //         });
-    //         return;
-    //     }
-
-    //     const itemsWithTotal = getItemsWithTotal();
-    //     if (itemsWithTotal.length === 0) {
-    //         Swal.fire({
-    //             title: "No Items to Submit",
-    //             text: "Please add funding amounts to at least one item before submitting.",
-    //             icon: "warning",
-    //         });
-    //         return;
-    //     }
-
-    //     if (isActivityValid !== 1) {
-    //         Swal.fire({
-    //             title: "Activity Not Available",
-    //             text: "This activity is currently not available for submission. Please contact DVET for more information.",
-    //             icon: "error",
-    //         });
-    //         return;
-    //     }
-
-    //     try {
-    //         setLoading(true);
-
-    //         if (!instituteId) {
-    //             Swal.fire({
-    //                 title: "Institute ID Not Found",
-    //                 text: "Unable to find institute ID. Please try again.",
-    //                 icon: "error",
-    //             });
-    //             return;
-    //         }
-
-    //         const url = `${GetInstituteAndManagementMobile}/${instituteId}/2`;
-    //         const mobileResponse = await agent.get(url, {
-    //             headers: {
-    //                 accept: "*/*",
-    //                 "Content-Type": "application/json",
-    //             },
-    //         });
-
-    //         if (
-    //             mobileResponse.data &&
-    //             mobileResponse.data.Status === "Success" &&
-    //             mobileResponse.data.Data?.length > 0
-    //         ) {
-    //             const mobileNo = mobileResponse.data.Data[0].MobileNo || "";
-
-    //             if (!mobileNo) {
-    //                 Swal.fire({
-    //                     title: "Mobile Number Not Found",
-    //                     text: "No mobile number found for management. Please update your profile.",
-    //                     icon: "error",
-    //                 });
-    //                 return;
-    //             }
-
-    //             setUserMobile(mobileNo);
-
-    //             const result = await otpService.startVerification(mobileNo);
-    //             if (!result.success) {
-    //                 Swal.fire({
-    //                     title: "OTP Error",
-    //                     text: result.error || "Failed to send OTP. Please try again.",
-    //                     icon: "error",
-    //                 });
-    //             }
-    //         } else {
-    //             Swal.fire({
-    //                 title: "Mobile Number Not Found",
-    //                 text: "Unable to find mobile number for OTP verification.",
-    //                 icon: "error",
-    //             });
-    //         }
-    //     } catch (error) {
-    //         console.error("Error getting management mobile number:", error);
-    //         handleApiError(error, "Failed to get mobile number for OTP");
-    //     } finally {
-    //         setLoading(false);
-    //     }
-    // };
+    // ============ SUBMIT (no zero-value submission) ============
     const handleSubmit = async () => {
         if (rowsWithValidationError.size > 0 || rowsPendingValidation.size > 0) {
             Swal.fire({
@@ -957,17 +816,14 @@ const TradeRequirements = ({ onBack }) => {
             });
             return;
         }
-
-        const itemsWithTotal = getItemsWithTotal();
-        if (itemsWithTotal.length === 0) {
+        if (!itemsRef.current.some((i) => rowTotal(i) > 0)) {
             Swal.fire({
-                title: "No Items to Submit",
-                text: "Please add funding amounts to at least one item before submitting.",
+                title: "No Funding Amount Entered",
+                text: "Please enter a proposed quantity for at least one item before submitting.",
                 icon: "warning",
             });
             return;
         }
-
         if (isActivityValid !== 1) {
             Swal.fire({
                 title: "Activity Not Available",
@@ -976,42 +832,32 @@ const TradeRequirements = ({ onBack }) => {
             });
             return;
         }
+        if (!isDataValid()) {
+            Swal.fire({
+                title: "Validation Error",
+                text: "Please ensure all data is valid before submitting. Proposed District Fund must be less than or equal to the Available Fund.",
+                icon: "warning",
+            });
+            return;
+        }
 
         try {
             setLoading(true);
-
             let mobileNo = "";
 
-            
             if (userInfo?.UserTypeID === 12) {
-                mobileNo = "8097070713";
+                mobileNo = USER_TYPE_12_MOBILE;
             } else {
                 if (!instituteId) {
-                    Swal.fire({
-                        title: "Institute ID Not Found",
-                        text: "Unable to find institute ID. Please try again.",
-                        icon: "error",
-                    });
+                    Swal.fire({ title: "Institute ID Not Found", text: "Unable to find institute ID. Please try again.", icon: "error" });
                     return;
                 }
-
-                const url = `${GetInstituteAndManagementMobile}/${instituteId}/2`;
-
-                const mobileResponse = await agent.get(url, {
-                    headers: {
-                        accept: "*/*",
-                        "Content-Type": "application/json",
-                    },
+                const res = await agent.get(`${GetInstituteAndManagementMobile}/${instituteId}/2`, {
+                    headers: { accept: "*/*", "Content-Type": "application/json" },
                 });
-
-                if (
-                    mobileResponse.data &&
-                    mobileResponse.data.Status === "Success" &&
-                    mobileResponse.data.Data?.length > 0
-                ) {
-                    mobileNo = mobileResponse.data.Data[0].MobileNo || "";
+                if (res.data?.Status === "Success" && res.data.Data?.length > 0) {
+                    mobileNo = res.data.Data[0].MobileNo || "";
                 }
-
                 if (!mobileNo) {
                     Swal.fire({
                         title: "Mobile Number Not Found",
@@ -1023,9 +869,7 @@ const TradeRequirements = ({ onBack }) => {
             }
 
             setUserMobile(mobileNo);
-
             const result = await otpService.startVerification(mobileNo);
-
             if (!result.success) {
                 Swal.fire({
                     title: "OTP Error",
@@ -1035,117 +879,104 @@ const TradeRequirements = ({ onBack }) => {
             }
         } catch (error) {
             console.error("Error getting management mobile number:", error);
-            handleApiError(error, "Failed to get mobile number for OTP");
+            handleApiError(error, "Failed to get mobile number for OTP.");
         } finally {
             setLoading(false);
         }
     };
-    const submitRequirements = async () => {
-        if (rowsWithValidationError.size > 0 || rowsPendingValidation.size > 0) return;
 
-        const itemsToSave = getAllItemsWithChanges();
+    const submitRequirements = async () => {
+        if (errorRowsRef.current.size > 0 || pendingRowsRef.current.size > 0) {
+            Swal.fire({ title: "Invalid Data", text: "Please correct validation errors before submitting.", icon: "warning" });
+            return false;
+        }
+        const rows = getAllItemsWithChanges();
+        if (!rows.some((i) => rowTotal(i) > 0)) {
+            Swal.fire({
+                title: "No Items to Submit",
+                text: "Please enter a proposed quantity for at least one item.",
+                icon: "warning",
+            });
+            return false;
+        }
+
+        // stop autosave from racing with the submit
+        clearTimeout(autoSaveTimerRef.current);
+        const fy = financialYearRef.current;
 
         try {
             setLoading(true);
-            let submittedCount = 0;
-            let failedCount = 0;
-
-            for (const item of itemsToSave) {
-                try {
-                    const requestData = {
-                        UserID: userInfo?.UserID,
-                        CollegeID: userInfo?.UserLoginID,
-                        ItemID: item.itemId,
-                        SectorID: item.sectorId,
-                        CategoryID: item.categoryId,
-                        DistrictFund: item.districtFund || 0,
-                        PPP: item.ppp || 0,
-                        StateFund: item.stateFund || 0,
-                        RequiredAsPerNorms: item.requiredAsPerNorms || 0,
-                        Available: item.available || 0,
-                        FinancialYear: FINANCIAL_YEAR,
-                        IPAddress: ipAddress,
-                        Operation: "SUBMIT",
-                    };
-
-                    const response = await agent.post(
-                        `${API_BASE_URL}/SaveSingleRequirement`,
-                        requestData
-                    );
-
-                    if (response.data.Status === "Success") {
-                        submittedCount++;
-                    } else {
-                        failedCount++;
-                    }
-                } catch (error) {
-                    failedCount++;
-                    console.error(`Error submitting item ${item.itemId}:`, error);
-                }
+            const { failed, firstError } = await saveRows(rows, { fy, operation: "SUBMIT" });
+            if (failed > 0) {
+                throw new Error(firstError || `${failed} item(s) failed to submit. Please try again.`);
             }
 
-            await loadExistingRequirements(userInfo?.UserID,FINANCIAL_YEAR);
-            await loadProposedTotals(userInfo?.UserID);
+            dirtyRef.current = new Map();
+            setHasUnsavedChanges(false);
+            setIsSubmitted(true);
+            await refreshAfterSave(fy);
 
-            if (submittedCount > 0) {
-                Swal.fire({
-                    title: "Submit Complete!",
-                    text: `Successfully submitted ${submittedCount} items${failedCount > 0 ? ` (${failedCount} failed)` : ""
-                        }`,
-                    icon: submittedCount === itemsToSave.length ? "success" : "warning",
-                    timer: 3000,
-                    showConfirmButton: false,
-                });
-            } else {
-                Swal.fire({
-                    title: "Submit Failed",
-                    text: "No items were submitted successfully.",
-                    icon: "error",
-                });
-            }
+            await Swal.fire({ title: "Success", text: "Requirements submitted successfully.", icon: "success" });
+            return true;
         } catch (error) {
-            console.error("Error submitting:", error);
+            console.error("Submission error:", error);
             Swal.fire({
-                title: "Submit Failed",
-                text: "An error occurred while submitting requirements.",
+                title: "Submission Failed",
+                text: error?.response?.data?.Message || error?.message || "Failed to submit requirements.",
                 icon: "error",
             });
+            return false;
         } finally {
             setLoading(false);
         }
     };
 
-    // ============ UTILITY FUNCTIONS ============
-    const handleApiError = (error, defaultMessage, retryFunction = null) => {
-        let errorMessage = defaultMessage;
-        if (error.response) {
-            errorMessage += ` Server responded with: ${error.response.status} - ${error.response.data?.Message || error.response.statusText
-                }`;
-        } else if (error.request) {
-            errorMessage += " No response from server. Please check your connection.";
-        } else {
-            errorMessage += ` ${error.message}`;
-        }
+    // ============ OTP ============
+    const otpService = OTPService({
+        mobileNo: userMobile,
+        purpose: "SubmitTradeRequirements",
+        isVerifyRequired: true,
+        messege:
+            "Information filled in Trade Requirement table shall be submitted to respective Regional Office and DVET. Once information is submitted, user shall not be able to edit the information. So recheck information and then submit. ",
+        isDuplicateCheck: false,
+        config: otpConfig,
+        onSuccess: async () => {
+            await submitRequirements();
+        },
+        onError: (error) => {
+            Swal.fire({
+                title: "Verification Failed",
+                text: error.message || "OTP verification failed. Please try again.",
+                icon: "error",
+            });
+        },
+        onCancel: () => { },
+    });
 
-        const swalConfig = {
-            title: "Error",
-            text: errorMessage,
-            icon: "error",
-        };
+    // ============ FINANCIAL YEAR ============
+    const handleFinancialYearChange = async (value) => {
+        if (value === financialYear) return;
 
-        if (retryFunction) {
-            swalConfig.showCancelButton = true;
-            swalConfig.confirmButtonText = "Retry";
-            swalConfig.cancelButtonText = "Cancel";
-        }
-
-        Swal.fire(swalConfig).then((result) => {
-            if (result.isConfirmed && retryFunction) {
-                retryFunction();
+        if (dirtyRef.current.size > 0) {
+            // try to flush pending edits to the CURRENT year first
+            clearTimeout(autoSaveTimerRef.current);
+            await performAutoSave();
+            if (dirtyRef.current.size > 0) {
+                const r = await Swal.fire({
+                    title: "Unsaved Changes",
+                    text: "You have unsaved changes that could not be saved. Switch year and discard them?",
+                    icon: "warning",
+                    showCancelButton: true,
+                    confirmButtonText: "Discard & Switch",
+                    cancelButtonText: "Stay",
+                });
+                if (!r.isConfirmed) return;
             }
-        });
+        }
+        setFinancialYear(value); // the load effect does the rest - no manual loading here
     };
 
+    // ============ DOCUMENT VIEWER ============
     const handleDocumentDownload = (documentUrl, itemName) => {
         if (!documentUrl || documentUrl.trim() === "") {
             Swal.fire({
@@ -1155,303 +986,226 @@ const TradeRequirements = ({ onBack }) => {
             });
             return;
         }
-
         try {
-            const popupWidth = 800;
-            const popupHeight = 600;
-            const left = (window.screen.width - popupWidth) / 2;
-            const top = (window.screen.height - popupHeight) / 2;
-
+            const w = 800, h = 600;
+            const left = (window.screen.width - w) / 2;
+            const top = (window.screen.height - h) / 2;
             const popup = window.open(
                 "",
-                `${itemName}_PDF_Viewer`,
-                `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes,toolbar=no,menubar=no,location=no,status=no`
+                "PDF_Viewer",
+                `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes,toolbar=no,menubar=no,location=no,status=no`
             );
-
-            if (popup) {
-                popup.document.write(`
-                <html>
-                  <head><title>${itemName} Document Viewer</title></head>
-                  <body style="margin:0; overflow:hidden;">
-                    <iframe src="${documentUrl}" frameborder="0" style="border:none; width:100vw; height:100vh;"></iframe>
-                  </body>
-                </html>
-              `);
-                popup.document.close();
-                popup.focus();
-            } else {
-                Swal.fire({
-                    title: "Popup Blocked",
-                    text: "Please allow popups for this website to view the PDF.",
-                    icon: "error",
-                });
+            if (!popup) {
+                Swal.fire({ title: "Popup Blocked", text: "Please allow popups for this website to view the PDF.", icon: "error" });
+                return;
             }
+            // DOM APIs instead of document.write + string interpolation (no HTML injection)
+            popup.document.title = `${itemName} Document Viewer`;
+            popup.document.body.style.cssText = "margin:0;overflow:hidden;";
+            popup.document.body.innerHTML = "";
+            const iframe = popup.document.createElement("iframe");
+            iframe.src = documentUrl;
+            iframe.style.cssText = "border:none;width:100vw;height:100vh;";
+            popup.document.body.appendChild(iframe);
+            popup.focus();
         } catch (error) {
-            console.error("Download error:", error);
-            Swal.fire({
-                title: "Error Opening Document",
-                text: "There was an error opening the document. Please try again.",
-                icon: "error",
-            });
+            console.error("Document open error:", error);
+            Swal.fire({ title: "Error Opening Document", text: "There was an error opening the document. Please try again.", icon: "error" });
         }
     };
 
-    const handleFinancialYearChange = async  (value) => {
-        setSelectedFinancialYear(value);
-        setFinancialYear(value);
+    // ============ EFFECTS ============
+    // 1) financial year list (once)
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await agent.get(GetCurrentFinancialYear);
+                const data = res.data?.Data || [];
+                if (cancelled) return;
+                setFinancialYearOptions(
+                    data.map((x) => ({ value: x.YearDisplayName, label: x.YearDisplayName }))
+                );
+                const current = data.find((x) => x.isCurrent) || data[0];
+                if (current) setFinancialYear(current.YearDisplayName);
+                else {
+                    Swal.fire({ title: "Financial Year Not Found", text: "No financial year is configured. Please contact DVET.", icon: "error" });
+                }
+            } catch (error) {
+                if (!cancelled) handleApiError(error, "Failed to load financial years.");
+            }
+        })();
+        return () => { cancelled = true; };
+    }, []);
 
-        if (userInfo?.UserID) {
-            setLoadingApi(true);
-            await loadTradeRequirements(value);
-            await loadExistingRequirements(userInfo?.UserID, value);
-            await loadProposedTotals(userInfo?.UserID, value );
-            setLoadingApi(false);
-        }
-       
-    };
+    // 2) THE load effect - the only place that loads table data
+    useEffect(() => {
+        if (userId && financialYear) loadAll(financialYear);
+    }, [userId, financialYear, loadAll]);
+
+    // 3) DPDC (district) available fund - per year
+    const fetchDpdcFund = useCallback(
+        async (isCancelled = () => false) => {
+            setFundsLoaded(false);
+            try {
+                const res = await agent.get(GetDPDCDetailsByCollegeRegNo, {
+                    params: { CollegeRegistrationNo: loginId },
+                });
+                if (isCancelled()) return;
+                const fy = normalizeFinancialYear(financialYear);
+                const match = (res.data?.Data || []).find(
+                    (x) => normalizeFinancialYear(x.FinancialYear) === fy
+                );
+                setAvailableFund(num(match?.TotalAllottedToInstitute));
+                setFundsLoaded(true);
+            } catch (error) {
+                if (isCancelled()) return;
+                console.error("Error fetching DPDC fund:", error);
+                handleApiError(error, "Failed to load available district fund.", () => fetchDpdcFund());
+            }
+        },
+        [loginId, financialYear]
+    );
 
     useEffect(() => {
-        if (userInfo?.UserID && FINANCIAL_YEAR) {
-            loadTradeRequirements(FINANCIAL_YEAR);
-            loadExistingRequirements(userInfo?.UserID, FINANCIAL_YEAR);
-            loadProposedTotals(userInfo?.UserID, FINANCIAL_YEAR);
-        }
-    }, [FINANCIAL_YEAR, userInfo?.UserID]); 
+        if (!loginId || !financialYear) return;
+        let cancelled = false;
+        fetchDpdcFund(() => cancelled);
+        return () => { cancelled = true; };
+    }, [loginId, financialYear, fetchDpdcFund]);
 
-    // ============ EXPORT FUNCTIONS ============
-    const downloadExcelTemplate = () => {
-        try {
-            const exporter = getExporter();
-            exporter.exportExcelTemplate(items);
-        } catch (error) {
-            Swal.fire({
-                title: "Export Failed",
-                text: error.message,
-                icon: "warning",
-            });
-        }
-    };
+    // 4) PPP available fund - per year
+    useEffect(() => {
+        if (!instituteId || !financialYear) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await agent.get(GetFinancialDataForPppFund, {
+                    params: { InstituID: instituteId },
+                });
+                if (cancelled) return;
+                const fy = normalizeFinancialYear(financialYear);
+                const match = (res?.data?.Data || []).find(
+                    (x) => normalizeFinancialYear(x.FinancialYear) === fy
+                );
+                setPppAvailableFund(num(match?.BalanceasonDate));
+            } catch (error) {
+                console.error("Error fetching PPP fund:", error);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [instituteId, financialYear]);
 
-    const isDataReadyForPrint = () =>
-        items &&
-        items.length > 0 &&
-        existingRequirements &&
-        existingRequirements.length > 0 &&
-        userInfo &&
-        userInfo?.UserLoginID;
+    // 5) institute id
+    useEffect(() => {
+        if (!loginId) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await agent.get(GetInstituteIDByInstituteCode, {
+                    params: { InstituteCode: loginId },
+                });
+                if (!cancelled) setInstituteId(res?.data?.Data ?? res?.data?.InstituteID ?? null);
+            } catch (error) {
+                console.error("Error fetching Institute ID:", error);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [loginId]);
 
-    const handlePrintReport = () => {
-        if (!isDataReadyForPrint()) {
-            Swal.fire({
-                title: "Data Not Ready",
-                text: "Please wait for data to finish loading before generating the report.",
-                icon: "warning",
-            });
-            return;
-        }
+    // 6) activity validity
+    useEffect(() => {
+        if (!loginId) return;
+        let cancelled = false;
+        (async () => {
+            setCheckingApis(true);
+            try {
+                const res = await agent.get(`${GetIsActivityValid}?ActivityName=TradeRequirementsSubmit`);
+                if (cancelled) return;
+                if (res.data?.Status === "Success" && res.data.Data?.length > 0) {
+                    setIsActivityValid(res.data.Data[0].IsValid);
+                } else {
+                    setIsActivityValid(0);
+                }
+            } catch (error) {
+                console.error("Error checking activity:", error);
+                if (!cancelled) setIsActivityValid(0);
+            } finally {
+                if (!cancelled) setCheckingApis(false);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [loginId]);
 
-        try {
-            const exporterLocal = getExporter();
-            const status = existingRequirements[0]?.Status;
-            const submissionDate =
-                status === "Submitted" ? existingRequirements[0]?.SubmissionDate : "";
-            exporterLocal.exportToPDF(itemsWithCalculations, submissionDate);
-        } catch (error) {
-            Swal.fire({
-                title: "Export Failed",
-                text: error.message || "Failed to generate print report",
-                icon: "warning",
-            });
-        }
-    };
+    // 7) IP address
+    useEffect(() => {
+        (async () => {
+            try {
+                const response = await agent.get(getIp, { headers: { accept: "*/*" } });
+                setIpAddress(response?.ip ?? response?.data?.ip ?? "");
+            } catch (error) {
+                console.error("Error fetching IP:", error);
+            }
+        })();
+    }, []);
 
-    const downloadCSV = () => {
-        try {
-            const exporter = getExporter();
-            exporter.exportToExcel(items, existingRequirements[0]?.SubmissionDate || "");
-        } catch (error) {
-            Swal.fire({
-                title: "Export Failed",
-                text: error.message,
-                icon: "warning",
-            });
-        }
-    };
+    // 8) cleanup
+    useEffect(
+        () => () => {
+            loadSeqRef.current++;
+            Object.values(rowTimersRef.current).forEach(clearTimeout);
+            clearTimeout(allocationTimerRef.current);
+            clearTimeout(autoSaveTimerRef.current);
+        },
+        []
+    );
 
-    const downloadPDF = () => {
-        try {
-            const exporter = getExporter();
-            exporter.exportToPDF(items, existingRequirements[0]?.SubmissionDate || "");
-        } catch (error) {
-            Swal.fire({
-                title: "Export Failed",
-                text: error.message,
-                icon: "warning",
-            });
-        }
-    };
+    // ============ TABLE ============
+    const inputColumn = (key, header, width, extra = {}) => ({
+        key,
+        header,
+        type: isSubmitted ? "text" : "input",
+        inputType: "number",
+        min: 0,
+        step: 1,
+        placeholder: "0",
+        headerClassName: "text-center",
+        className: "text-center",
+        sortable: false,
+        width,
+        readonly: isSubmitted,
+        ...extra,
+    });
 
-    // ============ COMPUTED VALUES ============
-    const itemsWithCalculations = items.map((item, index) => ({
-        ...item,
-        serialNumber: index + 1,
-        total: (item.districtFund || 0) + (item.ppp || 0) + (item.stateFund || 0),
-        requiredAsPerNorms: item.requiredAsPerNorms || 0,
-        available: item.available || 0,
-    }));
+    const tableColumns = useMemo(
+        () => [
+            { key: "serialNumber", header: "S.N.", headerClassName: "text-center", className: "text-center", sortable: false, width: "60px" },
+            { key: "name", header: "Name of Item (with Code)", type: "custom", headerClassName: "text-left", className: "text-left", width: "320px" },
+            { key: "sector", header: "Sector", headerClassName: "text-center", className: "text-center", width: "120px" },
+            { key: "category", header: "Category", headerClassName: "text-center", className: "text-center", width: "140px" },
+            { key: "estimatedPrice", header: "Estimated Price", type: "currency", headerClassName: "text-right", className: "text-center", width: "120px" },
+            inputColumn("requiredAsPerNorms", "Required as per norms", "120px"),
+            inputColumn("available", "Available", "110px"),
+            inputColumn("deficiency", "Deficiency", "110px"),
+            inputColumn("districtFund", "Proposed in DPDC", "110px"),
+            inputColumn("ppp", "Proposed in PPP", "110px"),
+            inputColumn("stateFund", "Proposed in State Fund", "120px"),
+            { key: "total", header: "Total", type: "currency", headerClassName: "text-center", className: "text-center font-semibold", width: "100px" },
+        ],
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [isSubmitted]
+    );
 
-    const getItemsWithTotal = () => itemsWithCalculations.filter((item) => (item.total || 0) > 0);
-
-    const exportFilter = (data) => data.filter((item) => (item.total || 0) > 0);
-
-    // ============ TABLE COLUMN CONFIGURATION ============
-    const tableColumns = [
-        {
-            key: "serialNumber",
-            header: "S.N.",
-            headerClassName: "text-center",
-            className: "text-center",
-            sortable: false,
-            width: "60px",
-        },
-        {
-            key: "name",
-            header: "Name of Item (with Code)",
-            type: "custom",
-            headerClassName: "text-left",
-            className: "text-left",
-            width: "320px",
-        },
-        {
-            key: "sector",
-            header: "Sector",
-            headerClassName: "text-center",
-            className: "text-center",
-            width: "120px",
-        },
-        {
-            key: "category",
-            header: "Category",
-            headerClassName: "text-center",
-            className: "text-center",
-            width: "140px",
-        },
-        {
-            key: "estimatedPrice",
-            header: "Estimated Price",
-            type: "currency",
-            headerClassName: "text-right",
-            className: "text-center",
-            width: "120px",
-        },
-        {
-            key: "requiredAsPerNorms",
-            header: "Required as per norms",
-            type: isSubmitted ? "text" : "input",
-            inputType: "number",
-            min: 0,
-            step: 1,
-            placeholder: "0",
-            headerClassName: "text-center bg-blue-100",
-            className: "text-center",
-            sortable: false,
-            width: "120px",
-            readonly: isSubmitted,
-        },
-        {
-            key: "available",
-            header: "Available",
-            type: isSubmitted ? "text" : "input",
-            inputType: "number",
-            min: 0,
-            step: 1,
-            placeholder: "0",
-            headerClassName: "text-center bg-blue-50",
-            className: "text-center",
-            sortable: false,
-            width: "110px",
-            readonly: isSubmitted,
-        },
-        {
-            key: "deficiency",
-            header: "Deficiency",
-            type: isSubmitted ? "text" : "input",
-            inputType: "number",
-            min: 0,
-            step: 1,
-            placeholder: "0",
-            headerClassName: "text-center bg-blue-50",
-            className: "text-center",
-            sortable: false,
-            width: "110px",
-            readonly: isSubmitted,
-        },
-        {
-            key: "districtFund",
-            header: "Proposed in DPDC",
-            type: isSubmitted ? "text" : "input",
-            inputType: "number",
-            min: 0,
-            step: 1,
-            placeholder: "0",
-            headerClassName: "text-center bg-pink-200",
-            className: "text-center",
-            sortable: false,
-            width: "110px",
-            readonly: isSubmitted,
-        },
-        {
-            key: "ppp",
-            header: "Proposed in PPP",
-            type: isSubmitted ? "text" : "input",
-            inputType: "number",
-            min: 0,
-            step: 1,
-            placeholder: "0",
-            headerClassName: "text-center bg-yellow-200",
-            className: "text-center",
-            sortable: false,
-            width: "110px",
-            readonly: isSubmitted,
-        },
-        {
-            key: "stateFund",
-            header: "Proposed in State Fund",
-            type: isSubmitted ? "text" : "input",
-            inputType: "number",
-            min: 0,
-            step: 1,
-            placeholder: "0",
-            headerClassName: "text-center bg-green-200",
-            className: "text-center",
-            sortable: false,
-            width: "120px",
-            readonly: isSubmitted,
-        },
-        {
-            key: "total",
-            header: "Total",
-            type: "currency",
-            headerClassName: "text-center bg-purple-100",
-            className: "text-center font-semibold",
-            width: "100px",
-        },
-    ];
-
-    // ============ CUSTOM CELL RENDERER ============
     const renderCell = (item, column) => {
-        const x = Number(item.requiredAsPerNorms) || 0;
-        const y = Number(item.available) || 0;
-        const diff = Math.max(0, x - y);
+        const x = num(item.requiredAsPerNorms);
+        const y = num(item.available);
+        const isFundCol = FUND_FIELDS.includes(column.key);
 
-        if (column.key === "name" && isRowFullyFilled(item)) {
-            return <span className="text-green-500 font-semibold">{item[column.key]}</span>;
+        if (column.key === "name" && rowTotal(item) > 0) {
+            return <span className="text-green-500 font-semibold">{item.name}</span>;
         }
 
-        if (
-            isSubmitted &&
-            (column.key === "districtFund" || column.key === "ppp" || column.key === "stateFund")
-        ) {
+        if (isSubmitted && isFundCol) {
             return (
                 <span className="font-medium text-gray-700 bg-gray-100 px-2 py-1 rounded">
                     {item[column.key] || 0}
@@ -1459,59 +1213,26 @@ const TradeRequirements = ({ onBack }) => {
             );
         }
 
-        if (
-            (column.key === "districtFund" || column.key === "ppp" || column.key === "stateFund") &&
-            x <= y
-        ) {
-            const savedValue = item[column.key] || 0;
-
-            if (savedValue > 0 || item.requirementId) {
-                return (
-                    <input
-                        type="number"
-                        className="w-full border border-gray-300 bg-gray-50 text-center text-gray-700 cursor-not-allowed"
-                        value={savedValue}
-                        disabled
-                        readOnly
-                    />
-                );
-            }
-
+        if (isFundCol && x <= y) {
+            const saved = item[column.key] || 0;
+            const hasSaved = saved > 0 || item.requirementId;
             return (
                 <input
                     type="number"
-                    className="w-full border border-gray-200 bg-gray-100 text-center text-gray-500 cursor-not-allowed"
-                    value={0}
+                    className={`w-full border text-center cursor-not-allowed ${hasSaved ? "border-gray-300 bg-gray-50 text-gray-700" : "border-gray-200 bg-gray-100 text-gray-500"}`}
+                    value={hasSaved ? saved : 0}
                     disabled
                     readOnly
                 />
             );
         }
 
-        if (
-            (column.key === "districtFund" || column.key === "ppp" || column.key === "stateFund") &&
-            rowsWithValidationError.has(item.id)
-        ) {
+        if (isFundCol && (rowsWithValidationError.has(item.id) || rowsPendingValidation.has(item.id))) {
+            const isError = rowsWithValidationError.has(item.id);
             return (
                 <input
                     type="number"
-                    className="w-full border-2 border-red-500 bg-red-50 text-center"
-                    value={item[column.key] || 0}
-                    onChange={(e) => handleInputChange(item.id, column.key, e.target.value)}
-                    min="0"
-                    step="1"
-                />
-            );
-        }
-
-        if (
-            (column.key === "districtFund" || column.key === "ppp" || column.key === "stateFund") &&
-            rowsPendingValidation.has(item.id)
-        ) {
-            return (
-                <input
-                    type="number"
-                    className="w-full border-2 border-yellow-400 bg-yellow-50 text-center"
+                    className={`w-full border-2 text-center ${isError ? "border-red-500 bg-red-50" : "border-yellow-400 bg-yellow-50"}`}
                     value={item[column.key] || 0}
                     onChange={(e) => handleInputChange(item.id, column.key, e.target.value)}
                     min="0"
@@ -1538,7 +1259,7 @@ const TradeRequirements = ({ onBack }) => {
                 <input
                     type="number"
                     className="w-full border border-gray-200 bg-gray-100 text-center text-gray-500 cursor-not-allowed"
-                    value={diff}
+                    value={Math.max(0, x - y)}
                     disabled
                     readOnly
                 />
@@ -1548,179 +1269,28 @@ const TradeRequirements = ({ onBack }) => {
         return undefined;
     };
 
-    // ============ OTP SERVICE ============
-    const otpService = OTPService({
-        mobileNo: userMobile,
-        purpose: "SubmitTradeRequirements",
-        isVerifyRequired: true,
-        messege:
-            "Information filled in Trade Requirement table shall be submitted to respective Regional Office and DVET. Once information is submitted, user shall not be able to edit the information. So recheck information and then submit. ",
-        isDuplicateCheck: false,
-        config: otpConfig,
-        onSuccess: async () => {
-            await submitRequirements();
-        },
-        onError: (error) => {
-            Swal.fire({
-                title: "Verification Failed",
-                text: error.message || "OTP verification failed. Please try again.",
-                icon: "error",
-            });
-        },
-        onCancel: () => { },
-    });
-
-    // ============ EFFECTS ============
-    useEffect(() => {
-        initializeComponent();
-        
-    }, []);
-
-    useEffect(() => {
-        if (userInfo?.UserLoginID) {
-            checkCollegeAndActivity();
-        }
-    }, [userInfo?.UserLoginID]);
-
-    useEffect(() => {
-        const fetchIP = async () => {
-            try {
-                const response = await agent.get(getIp, {
-                    headers: { accept: "*/*" },
-                });
-                setIpAddress(response.ip || "");
-            } catch (error) {
-                console.error("Error fetching IP:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchIP();
-    }, []);
-
-    useEffect(() => {
-        const fetchInstituteId = async () => {
-            if (!userInfo?.UserLoginID) return;
-            try {
-                const instRes = await agent.get(GetInstituteIDByInstituteCode, {
-                    params: { InstituteCode: userInfo?.UserLoginID },
-                });
-                const instId = instRes?.data?.Data ?? instRes?.data?.InstituteID ?? null;
-                setInstituteId(instId);
-            } catch (error) {
-                console.error("Error fetching Institute ID:", error);
-            }
-        };
-        fetchInstituteId();
-    }, [userInfo?.UserLoginID]);
-
-    // added for match the year 
-    const normalizeFinancialYear = (fy) => {
-        if (!fy) return "";
-
-        fy = fy.trim().replace(/\//g, "-");
-
-        const parts = fy.split("-");
-
-        if (parts.length !== 2) return fy;
-
-        const startYear = parts[0];
-
-        let endYear = parts[1];
-
-        // Convert 27 -> 2027
-        if (endYear.length === 2) {
-            endYear = startYear.substring(0, 2) + endYear;
-        }
-
-        return `${startYear}-${endYear}`;
-    };
-
-    useEffect(() => {
-        if (!userInfo?.UserLoginID || !instituteId) return;
-
-        const fetchAvailableFunds = async () => {
-            try {
-
-                const selectedFY =
-                    normalizeFinancialYear(FINANCIAL_YEAR); 
-                const dpdcResponse = await agent.get(GetDPDCDetailsByCollegeRegNo, {
-                    params: {
-                        CollegeRegistrationNo: userInfo?.UserLoginID,
-                    },
-                    headers: {
-                        accept: "*/*",
-                        "Content-Type": "application/json",
-                    },
-                });
-                //const totalAvailable =
-                //    dpdcResponse.data?.Data?.[0]?.TotalAllottedToInstitute || 0;
-                //setAvailableFund(totalAvailable);
-                const dpdcData = dpdcResponse.data?.Data || [];
-
-                // Match selected financial year
-                const matchedDPDC = dpdcData.find(item =>
-                    normalizeFinancialYear(item.FinancialYear) === selectedFY
-                );
-
-
-                setAvailableFund(
-                    matchedDPDC?.TotalAllottedToInstitute || 0
-                );
-
-                const pppRes = await agent.get(GetFinancialDataForPppFund, {
-                    params: { InstituID: instituteId },
-                });
-                //const pppBalance = pppRes?.data?.Data?.[0]?.BalanceasonDate || 0;
-                //setPppAvailableFund(pppBalance);
-
-                const pppData = pppRes?.data?.Data || [];
-
-                // Match selected financial year
-                const matchedPPP = pppData.find(item =>
-                    normalizeFinancialYear(item.FinancialYear) === selectedFY
-                );
-
-
-                setPppAvailableFund(
-                    matchedPPP?.BalanceasonDate || 0
-                );
-
-            } catch (error) {
-                console.error("Error fetching Available Funds:", error);
-            }
-        };
-        fetchAvailableFunds();
-    }, [userInfo, instituteId]);
-
-    useEffect(() => {
-        const newTotals = calculateRealTimeTotals(items);
-        setRealTimeTotals(newTotals);
-    }, [items]);
-
-    // ============ CLEANUP ============
-    useEffect(() => {
-        return () => {
-            // Clear ALL timers
-            Object.values(rowValidationTimersRef.current).forEach((timer) => {
-                if (timer) clearTimeout(timer);
-            });
-
-            rowValidationTimersRef.current = {};
-
-            if (autoSaveTimerRef.current) {
-                clearTimeout(autoSaveTimerRef.current);
-            }
-        };
-    }, []);
-
     // ============ JSX RETURN ============
+
+    if (access?.IsAllowed !== 1) {
+        return (
+            <div className="min-h-[60vh] flex items-center justify-center p-6">
+                <div className="max-w-md text-center rounded-xl border bg-white p-8 shadow-sm">
+                    <div className="text-4xl mb-4">🔒</div>
+                    <h2 className="text-xl font-bold text-gray-800">
+                        {access?.activityStatus || "Activity Closed"}
+                    </h2>
+                    <p className="mt-3 text-gray-600">
+                        This activity is currently unavailable.
+                        Please contact the administrator for assistance.
+                    </p>
+                </div>
+            </div>
+        );
+    }
     return (
         <div className="space-y-6 p-4">
             <fieldset className="rounded border border-gray-300 p-4">
-                <legend
-                    className={`rounded border border-gray-300 ${color} px-4 py-1 text-xl font-bold text-white`}
-                >
+                <legend className={`rounded border border-gray-300 ${color} px-4 py-1 text-xl font-bold text-white`}>
                     <div className="flex items-center gap-2">
                         <Search className="w-5 h-5" />
                         Trade Requirements - All Items
@@ -1728,299 +1298,96 @@ const TradeRequirements = ({ onBack }) => {
                 </legend>
 
                 {!isSubmitted && (
-                    <div className="flex justify-end items-center mb-2">
-                        {autoSaveStatus === "saving" && (
-                            <div className="flex items-center gap-2 text-sm text-blue-600">
-                                <span>Saving...</span>
-                            </div>
-                        )}
-                        {autoSaveStatus === "saved" && (
-                            <div className="flex items-center gap-2 text-sm text-green-600">
-                                <span>Auto saved</span>
-                            </div>
-                        )}
-                        {autoSaveStatus === "" &&
-                            hasUnsavedChanges && (
-                                <div className="text-sm text-red-500">
-                                    <span>Unsaved changes</span>
-                                </div>
-                            )}
+                    <div className="flex justify-end items-center mb-2 text-sm">
+                        {autoSaveStatus === "saving" && <span className="text-blue-600">Saving...</span>}
+                        {autoSaveStatus === "saved" && <span className="text-green-600">Auto saved</span>}
+                        {autoSaveStatus === "" && hasUnsavedChanges && <span className="text-red-500">Unsaved changes</span>}
                     </div>
                 )}
 
                 {isSubmitted && (
                     <div className="mb-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 rounded">
                         <p className="text-sm font-medium">
-                            This data has been submitted and is in
-                            <strong> View Only Mode</strong>.
+                            This data has been submitted and is in <strong>View Only Mode</strong>.
                         </p>
                     </div>
                 )}
 
-                {/* top cards, table, buttons etc. remain same as previous answer;
-                only key behaviour changes are above */}
-
                 <div className="p-4 rounded-lg mb-6 border border-gray-300 shadow-sm">
                     <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
-                        {/* Financial Year Dropdown */}
                         <div className="lg:col-span-1">
                             <div className="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
                                 <DropdownComponent
                                     label="Financial Year"
                                     options={financialYearOptions}
-                                    value={
-                                        selectedFinancialYear
-                                    }
-                                    onChange={
-                                        handleFinancialYearChange
-                                    }
+                                    value={financialYear}
+                                    onChange={handleFinancialYearChange}
                                     required={true}
-                                    disabled={false}
+                                    disabled={loadingApi}
                                     loading={false}
                                     error=""
                                 />
                             </div>
                         </div>
 
-                        {/* Fund Cards */}
                         <div className="lg:col-span-3">
                             <div className="grid gap-4 grid-cols-1 md:grid-cols-3">
-                                {/* District Fund Card */}
-                                <div className="bg-pink-50 border-l-4 border-pink-500 rounded-lg shadow-md p-4 hover:shadow-lg transition-shadow duration-200">
-                                    <div className="flex items-center justify-between mb-3">
-                                        <div className="font-bold text-pink-800 text-lg">
-                                            Proposed in District
-                                            Fund
-                                        </div>
-                                        <div className="bg-pink-100 rounded-full p-2">
-                                            <svg
-                                                className="w-6 h-6 text-pink-600"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                viewBox="0 0 24 24"
-                                            >
-                                                <path
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                    strokeWidth="2"
-                                                    d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
-                                                ></path>
-                                            </svg>
-                                        </div>
-                                    </div>
-                                    <div className="space-y-2 text-sm">
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-gray-600">
-                                                Items:
-                                            </span>
-                                            <span className="font-semibold text-pink-700 bg-pink-100 px-2 py-1 rounded">
-                                                {
-                                                    realTimeTotals.DistrictItemsCount
-                                                }
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-gray-600">
-                                                Amount:
-                                            </span>
-                                            <span className="font-semibold text-pink-700">
-                                                ₹
-                                                {realTimeTotals.DistrictFundAmount.toLocaleString(
-                                                    "en-IN",
-                                                    {
-                                                        maximumFractionDigits: 2,
-                                                    }
-                                                )}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between items-center border-t border-pink-200 pt-2">
-                                            <span className="text-gray-600">
-                                                Available Fund:
-                                            </span>
-                                            <span className="font-semibold text-pink-800 bg-pink-200 px-2 py-1 rounded">
-                                                ₹
-                                                {availableFund.toLocaleString(
-                                                    "en-IN",
-                                                    {
-                                                        maximumFractionDigits: 2,
-                                                    }
-                                                )}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* PPP Card */}
-                                <div className="bg-yellow-50 border-l-4 border-yellow-500 rounded-lg shadow-md p-4 hover:shadow-lg transition-shadow duration-200">
-                                    <div className="flex items-center justify-between mb-3">
-                                        <div className="font-bold text-yellow-800 text-lg">
-                                            Proposed in PPP Fund
-                                        </div>
-                                        <div className="bg-yellow-100 rounded-full p-2">
-                                            <svg
-                                                className="w-6 h-6 text-yellow-600"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                viewBox="0 0 24 24"
-                                            >
-                                                <path
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                    strokeWidth="2"
-                                                    d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
-                                                ></path>
-                                            </svg>
-                                        </div>
-                                    </div>
-                                    <div className="space-y-2 text-sm">
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-gray-600">
-                                                Items:
-                                            </span>
-                                            <span className="font-semibold text-yellow-700 bg-yellow-100 px-2 py-1 rounded">
-                                                {
-                                                    realTimeTotals.PPPItemsCount
-                                                }
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-gray-600">
-                                                Amount:
-                                            </span>
-                                            <span className="font-semibold text-yellow-700">
-                                                ₹
-                                                {realTimeTotals.PPPFundAmount.toLocaleString(
-                                                    "en-IN",
-                                                    {
-                                                        maximumFractionDigits: 2,
-                                                    }
-                                                )}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between items-center border-t border-yellow-200 pt-2">
-                                            <span className="text-gray-600">
-                                                Available Fund:
-                                            </span>
-                                            <span className="font-semibold text-yellow-800 bg-yellow-200 px-2 py-1 rounded">
-                                                ₹
-                                                {pppAvailableFund.toLocaleString(
-                                                    "en-IN",
-                                                    {
-                                                        maximumFractionDigits: 2,
-                                                    }
-                                                )}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* State Fund Card */}
-                                <div className="bg-green-50 border-l-4 border-green-500 rounded-lg shadow-md p-4 hover:shadow-lg transition-shadow duration-200">
-                                    <div className="flex items-center justify-between mb-3">
-                                        <div className="font-bold text-green-800 text-lg">
-                                            Proposed in State Fund
-                                        </div>
-                                        <div className="bg-green-100 rounded-full p-2">
-                                            <svg
-                                                className="w-6 h-6 text-green-600"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                viewBox="0 0 24 24"
-                                            >
-                                                <path
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                    strokeWidth="2"
-                                                    d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
-                                                ></path>
-                                            </svg>
-                                        </div>
-                                    </div>
-                                    <div className="space-y-2 text-sm">
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-gray-600">
-                                                Items:
-                                            </span>
-                                            <span className="font-semibold text-green-700 bg-green-100 px-2 py-1 rounded">
-                                                {
-                                                    realTimeTotals.StateItemsCount
-                                                }
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between items-center">
-                                            <span className="text-gray-600">
-                                                Amount:
-                                            </span>
-                                            <span className="font-semibold text-green-700">
-                                                ₹
-                                                {realTimeTotals.StateFundAmount.toLocaleString(
-                                                    "en-IN",
-                                                    {
-                                                        maximumFractionDigits: 2,
-                                                    }
-                                                )}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between items-center border-t border-green-200 pt-2">
-                                            <span className="text-gray-600">
-                                                Available Fund:
-                                            </span>
-                                            <span className="font-semibold text-green-800 bg-green-200 px-2 py-1 rounded">
-                                                ₹0
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
+                                <FundCard
+                                    theme="pink"
+                                    title="Proposed in District Fund"
+                                    items={realTimeTotals.DistrictItemsCount}
+                                    amount={realTimeTotals.DistrictFundAmount}
+                                    available={availableFund}
+                                />
+                                <FundCard
+                                    theme="yellow"
+                                    title="Proposed in PPP Fund"
+                                    items={realTimeTotals.PPPItemsCount}
+                                    amount={realTimeTotals.PPPFundAmount}
+                                    available={pppAvailableFund}
+                                />
+                                <FundCard
+                                    theme="green"
+                                    title="Proposed in State Fund"
+                                    items={realTimeTotals.StateItemsCount}
+                                    amount={realTimeTotals.StateFundAmount}
+                                    available={0}
+                                />
                             </div>
+                            {districtExceeded && (
+                                <p className="mt-3 text-sm font-medium text-red-600">
+                                    Proposed District Fund exceeds the available balance. Please reduce the allocation.
+                                </p>
+                            )}
                         </div>
                     </div>
                 </div>
 
-                {/* Loading State */}
                 {loadingApi && (
                     <div className="text-center py-8">
                         <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                        <p className="mt-2 text-gray-600">
-                            Loading all trade requirements...
-                        </p>
+                        <p className="mt-2 text-gray-600">Loading all trade requirements...</p>
                     </div>
                 )}
 
-                {/* No Data State */}
                 {!loadingApi && items.length === 0 && (
                     <div className="text-center py-8">
-                        <p className="text-gray-600">
-                            No trade requirements found. Please
-                            check your database connection.
-                        </p>
-                        <Button
-                            variant="outlined"
-                            onClick={loadTradeRequirements}
-                            className="mt-4"
-                        >
+                        <p className="text-gray-600">No trade requirements found. Please check your database connection.</p>
+                        <Button variant="outlined" onClick={() => loadAll(financialYear)} className="mt-4">
                             Retry Loading
                         </Button>
                     </div>
                 )}
-                {/* ... for brevity, keep your existing JSX for cards and notes,
-                  using itemsWithCalculations, tableColumns, renderCell,
-                  handleInputChange, handleSave, handleSubmit etc. */}
-                {/* TABLE */}
+
                 {!loadingApi && items.length > 0 && (
                     <FilteredTableComponent
                         data={itemsWithCalculations}
                         columns={tableColumns}
-                        filterColumns={[
-                            "sector",
-                            "category",
-                            "name",
-                        ]}
-                        onRowChange={
-                            isSubmitted ? null : handleInputChange
-                        }
+                        filterColumns={["sector", "category", "name", "districtFund"]}
+                        onRowChange={isSubmitted ? null : handleInputChange}
                         customButtons={[]}
-                        title={`Trade Requirements - Financial Year ${FINANCIAL_YEAR}`}
-                        exportFileName={`Trade_Requirements_${FINANCIAL_YEAR}`}
+                        title={`Trade Requirements - Financial Year ${financialYear}`}
+                        exportFileName={`Trade_Requirements_${financialYear}`}
                         onExportFilter={exportFilter}
                         tableId="trade-requirements-table"
                         searchable={true}
@@ -2039,6 +1406,7 @@ const TradeRequirements = ({ onBack }) => {
                         readOnly={isSubmitted}
                     />
                 )}
+
                 <div className="mt-4 rounded-md border border-blue-200 bg-blue-50 p-4">
                     <div className="mt-4 flex items-start gap-2">
                         <input
@@ -2046,89 +1414,44 @@ const TradeRequirements = ({ onBack }) => {
                             id="declaration"
                             className="mt-1 h-4 w-4 cursor-pointer"
                             checked={isDeclared}
-                            onChange={(e) =>
-                                setIsDeclared(e.target.checked)
-                            }
+                            onChange={(e) => setIsDeclared(e.target.checked)}
                         />
-                        <label
-                            htmlFor="declaration"
-                            className="text-sm text-blue-800 cursor-pointer"
-                        >
-                            I hereby declare that the above information
-                            is true and correct to the best of my
-                            knowledge.
+                        <label htmlFor="declaration" className="text-sm text-blue-800 cursor-pointer">
+                            I hereby declare that the above information is true and correct to the best of my knowledge.
                         </label>
                     </div>
                     <ol className="list-decimal list-inside mt-2 space-y-1 text-sm text-blue-700">
+                        <li>The demand has been proposed for sanctioned affiliated and to be affiliated CTS units.</li>
+                        <li>The demand covers 652 units sanctioned vide Government of Maharashtra resolution dated 22.06.2023.</li>
+                        <li>The demand is based as per norms for CTS Trades.</li>
                         <li>
-                            The demand has been proposed for sanctioned
-                            affiliated and to be affiliated CTS units.
+                            The institute has planned to create common facilities as CNC Lab, Computer Lab, Drawing Hall,
+                            Library, Class Room, Store Room, Office, Conference Room, Seminar Hall, etc. for optimum
+                            utilization of resources.
                         </li>
+                        <li>The demand is placed after utilization of existing available training infrastructure.</li>
                         <li>
-                            The demand covers 652 units sanctioned vide
-                            Government of Maharashtra resolution dated
-                            22.06.2023.
+                            The institute has taken necessary administrative approval for procurement through DPDC fund and
+                            IMC approval for procurement through PPP fund.
                         </li>
-                        <li>
-                            The demand is based as per norms for CTS
-                            Trades.
-                        </li>
-                        <li>
-                            The institute has planned to create common
-                            facilities as CNC Lab, Computer Lab, Drawing
-                            Hall, Library, Class Room, Store Room,
-                            Office, Conference Room, Seminar Hall, etc.
-                            for optimum utilization of resources.
-                        </li>
-                        <li>
-                            The demand is placed after utilization of
-                            existing available training infrastructure.
-                        </li>
-                        <li>
-                            The institute has taken necessary
-                            administrative approval for procurement
-                            through DPDC fund and IMC approval for
-                            procurement through PPP fund.
-                        </li>
-                        <li>
-                            The demand also covers training
-                            infrastructure required for Short Term
-                            Training (STEP).
-                        </li>
+                        <li>The demand also covers training infrastructure required for Short Term Training (STEP).</li>
                     </ol>
                 </div>
 
-                <div className="mt-4 rounded-md border border-blue-200 bg-blue-50 p-4">
-                    <p className="text-sm text-blue-700">
-                        <span className="font-medium">
-                            Note:
-                        </span>
-                        <ol className="list-decimal list-inside mt-1 space-y-1">
-                            <li>
-                                Click on{" "}
-                                <span className="font-medium">
-                                    "Submit"
-                                </span>{" "}
-                                button to Submit Information to Regional
-                                Office and Head Office.
-                            </li>
-                            <li>
-                                OTP confirmation on Head of Institute/
-                                Principal/Director Primary Mobile Number
-                                required to submit filled information.
-                            </li>
-                            <li>
-                                Information once submitted shall not be
-                                available for editing.
-                            </li>
-                            <li>
-                                Contact DVET (desk 07) to unlock
-                                information and resubmission.
-                            </li>
-                        </ol>
-                    </p>
+                <div className="mt-4 rounded-md border border-blue-200 bg-blue-50 p-4 text-sm text-blue-700">
+                    <span className="font-medium">Note:</span>
+                    <ol className="list-decimal list-inside mt-1 space-y-1">
+                        <li>
+                            Click on <span className="font-medium">"Submit"</span> button to Submit Information to Regional Office and Head Office.
+                        </li>
+                        <li>
+                            OTP confirmation on Head of Institute/Principal/Director Primary Mobile Number required to submit filled information.
+                        </li>
+                        <li>Information once submitted shall not be available for editing.</li>
+                        <li>Contact DVET (desk 07) to unlock information and resubmission.</li>
+                    </ol>
                 </div>
-                {/* action buttons (Save / Submit) */}
+
                 {!loadingApi && items.length > 0 && (
                     <div className="mt-4 flex flex-col justify-center gap-4 sm:flex-row">
                         <button
@@ -2148,7 +1471,8 @@ const TradeRequirements = ({ onBack }) => {
                                 isSubmitted ||
                                 checkingApis ||
                                 isActivityValid !== 1 ||
-                                rowsWithValidationError.size > 0
+                                rowsWithValidationError.size > 0 ||
+                                districtExceeded
                             }
                             title={
                                 !isDeclared
@@ -2158,42 +1482,12 @@ const TradeRequirements = ({ onBack }) => {
                                         : ""
                             }
                         >
-                            {loading
-                                ? "Submitting..."
-                                : checkingApis
-                                    ? "Checking..."
-                                    : "Submit"}
+                            {loading ? "Submitting..." : checkingApis ? "Checking..." : "Submit"}
                         </button>
-
-                        {false && (
-                            <button
-                                className="bg-purple-600 text-white px-6 py-2 font-bold rounded-md hover:bg-purple-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                onClick={handlePrintReport}
-                                disabled={
-                                    loading ||
-                                    !items ||
-                                    items.length === 0 ||
-                                    !existingRequirements ||
-                                    existingRequirements.length === 0
-                                }
-                                title={
-                                    !items ||
-                                        items.length === 0 ||
-                                        !existingRequirements ||
-                                        existingRequirements.length === 0
-                                        ? "Please wait for data to load"
-                                        : ""
-                                }
-                            >
-                                Print Report
-                            </button>
-                        )}
                     </div>
-                )
-                } </fieldset >
-
-        </div >
-
+                )}
+            </fieldset>
+        </div>
     );
 };
 

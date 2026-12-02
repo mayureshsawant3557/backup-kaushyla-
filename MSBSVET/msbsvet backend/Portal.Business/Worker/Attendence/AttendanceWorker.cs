@@ -165,7 +165,7 @@ namespace Portal.Business.Worker.Attendance
                 {
                     return ServiceResult<object>.FailureResponse("Unable to upload photo.", 400);
                 }
-                var filePath = $"{uploadRes.Data.uniqueFileName}";
+                var filePath = $"{uploadRes.Data.permanentUrl}";
                 // Store PunchIn
                 var PunchIn_dbResponse = _attendanceRepo.PunchIn(userId, request, ipAddress, filePath);
                 if (PunchIn_dbResponse.Result != "Y")
@@ -221,7 +221,7 @@ namespace Portal.Business.Worker.Attendance
                 {
                     return ServiceResult<object>.FailureResponse("Unable to upload photo.", 400);
                 }
-                var filePath = $"{uploadRes.Data.uniqueFileName}";
+                var filePath = $"{uploadRes.Data.permanentUrl}";
 
                 // Store PunchIn
                 var PunchOut_dbResponse = _attendanceRepo.PunchOut(userId, request, ipAddress, filePath);
@@ -241,10 +241,10 @@ namespace Portal.Business.Worker.Attendance
         }
 
 
-        public ServiceResult<object> GetTodayAttendance(long userId)
+        public ServiceResult<object> GetTodayAttendance(long userId, long collegeId, long? courseId)
         {
 
-            var dbResponse = _attendanceRepo.GetTodayAttendance(userId);
+            var dbResponse = _attendanceRepo.GetTodayAttendance(userId,collegeId,courseId);
             if (dbResponse.Result == "Y")
             {
                 return ServiceResult<object>.SuccessResponse(dbResponse.Data);
@@ -323,10 +323,10 @@ namespace Portal.Business.Worker.Attendance
             }
         }
 
-        public ServiceResult<object> GetMonthlyStatistics(long userId, int? year, int? month)
+        public ServiceResult<object> GetMonthlyStatistics(long userId, long collegeId, long? courseId, int? year, int? month)
         {
 
-            var dbResponse = _attendanceRepo.GetMonthlyStatistics(userId, year, month);
+            var dbResponse = _attendanceRepo.GetMonthlyStatistics(userId, collegeId, courseId, year, month);
             if (dbResponse.Result == "Y")
             {
                 return ServiceResult<object>.SuccessResponse(dbResponse.Data);
@@ -335,18 +335,15 @@ namespace Portal.Business.Worker.Attendance
             return ServiceResult<object>.FailureResponse(dbResponse.Message);
         }
 
-        public object GetUserInstituteLocation(long userId)
+        public ServiceResult<object> GetUserInstituteLocation(long userId, long collegeId)
         {
-            try
+            var dbResponse = _attendanceRepo.GetUserInstituteLocation(userId, collegeId);
+            if (dbResponse.Result == "Y")
             {
-                DataTable dt = _attendanceRepo.GetUserInstituteLocation(userId);
-                return DataTableToList(dt); // Changed from DataTableToList(dt, true)
+                return ServiceResult<object>.SuccessResponse(dbResponse.Data);
             }
-            catch (Exception ex)
-            {
-                CommonHelper.SaveException(ex.Message, "GetUserInstituteLocation");
-                throw;
-            }
+
+            return ServiceResult<object>.FailureResponse(dbResponse.Message);
         }
 
         public object ValidateLocation(long userId, double latitude, double longitude)
@@ -398,13 +395,15 @@ namespace Portal.Business.Worker.Attendance
             }
         }
 
-        public object GetAttendanceCalendar(long userId, int? year, int? month)
+        public object GetAttendanceCalendar(long userId, long collegeId, long? courseId, int? year, int? month)
         {
             try
             {
                 var param = new Dictionary<string, object>
                 {
                     {"@UserId", userId},
+                    {"@CollegeID", collegeId},
+                    {"@CourseID", courseId.HasValue ? courseId.Value : DBNull.Value},
                     {"@Year", year ?? DateTime.Now.Year},
                     {"@Month", month ?? DateTime.Now.Month}
                 };
@@ -418,16 +417,35 @@ namespace Portal.Business.Worker.Attendance
 
                     foreach (DataRow row in dt.Rows)
                     {
+                        bool isWeeklyOff = row["isWeeklyOff"] != DBNull.Value && Convert.ToBoolean(row["isWeeklyOff"]);
+                        bool isHoliday = row["isHoliday"] != DBNull.Value && Convert.ToBoolean(row["isHoliday"]);
+                        bool hasAttendance = row["hasAttendance"] != DBNull.Value && Convert.ToBoolean(row["hasAttendance"]);
+
                         var dayData = new Dictionary<string, object>
                         {
                             ["date"] = row["date"]?.ToString(),
                             ["dayOfWeek"] = row["dayOfWeek"]?.ToString(),
-                            ["hasAttendance"] = Convert.ToBoolean(row["hasAttendance"] ?? false),
-                            ["status"] = row["status"]?.ToString()
+                            ["isHoliday"] = isHoliday,
+                            ["isWeeklyOff"] = isWeeklyOff,
+                            ["hasAttendance"] = hasAttendance,
+                            ["status"] = row["status"]?.ToString(),
+                            ["canRegularize"] = Convert.ToBoolean(row["canRegularize"] ?? false)
                         };
 
+                        if (isWeeklyOff)
+                        {
+                            dayData["weeklyOffReason"] = row["weeklyOffReason"] != DBNull.Value ? row["weeklyOffReason"]?.ToString() : null;
+                        }
+
+                        if (isHoliday)
+                        {
+                            dayData["holidayName"] = row["holidayName"] != DBNull.Value ? row["holidayName"]?.ToString() : null;
+                            dayData["holidayType"] = row["holidayType"] != DBNull.Value ? row["holidayType"]?.ToString() : null;
+                            dayData["holidayDescription"] = row["holidayDescription"] != DBNull.Value ? row["holidayDescription"]?.ToString() : null;
+                        }
+
                         // Add optional fields if present
-                        if (Convert.ToBoolean(row["hasAttendance"] ?? false))
+                        if (hasAttendance)
                         {
                             dayData["totalHours"] = Convert.ToDecimal(row["totalHours"] ?? 0);
                             dayData["punchInTime"] = row["punchInTime"]?.ToString();
@@ -561,28 +579,40 @@ namespace Portal.Business.Worker.Attendance
             }
         }
         
-        public ServiceResult<object> Dashboard(long userId, int userTypeId)
+        public ServiceResult<object> Dashboard(long userId, long? collegeId = null, long? courseId = null)
         {
 
-            var profile = _attendanceRepo.NewGetUserProfile(userId, userTypeId);
-            if (profile.Result != "Y")
+            //var profile = _attendanceRepo.NewGetUserProfile(userId, userTypeId);
+            var dashboard = _attendanceRepo.GetDashboard(userId,collegeId,courseId);
+            if (dashboard.Result != "Y")
             {
-                return ServiceResult<object>.FailureResponse(profile.Message);
+                return ServiceResult<object>.FailureResponse(dashboard.Message);
             }
 
-            var today = _attendanceRepo.GetTodayAttendance(userId);
-            var monthly = _attendanceRepo.GetMonthlyStatistics(userId, null, null);
+            //var today = _attendanceRepo.GetTodayAttendance(userId);
+            //var monthly = _attendanceRepo.GetMonthlyStatistics(userId, null, null);
 
-            var dashboardData = new
-            {
-                UserProfile = profile.Data,
-                TodayAttendance = today.Result == "Y" ? today.Data : null,
-                MonthlyAttendance = monthly.Result == "Y" ? monthly.Data : null
-            };
+            //var dashboardData = new
+            //{
+            //    UserProfile = profile.Data,
+            //    TodayAttendance = today.Result == "Y" ? today.Data : null,
+            //    MonthlyAttendance = monthly.Result == "Y" ? monthly.Data : null
+            //};
 
-            return ServiceResult<object>.SuccessResponse(dashboardData);
+            return ServiceResult<object>.SuccessResponse(dashboard.Data);
         }
 
+        public ServiceResult<object> GetUserInstitutes(long userId)
+        {
+
+            var dbResponse = _attendanceRepo.GetUserInstitutes(userId);
+            if (dbResponse.Result == "Y")
+            {
+                return ServiceResult<object>.SuccessResponse(dbResponse.Data);
+            }
+
+            return ServiceResult<object>.FailureResponse(dbResponse.Message);
+        }
         public string UpdateProfilePhoto(long userId, string photoUrl)
         {
             try
@@ -847,7 +877,106 @@ namespace Portal.Business.Worker.Attendance
             }
         }
         #endregion
-        
+
+
+        #region
+        public async Task<ServiceResult<object>> GetHolidaysForInstitute(string collegeLoginId, int? year = null)
+        {
+            try
+            {
+                long collegeId = _attendanceRepo.GetInstituteIDByInstituteCode(collegeLoginId);
+
+                if (collegeId <= 0)
+                {
+                    return ServiceResult<object>.FailureResponse("College not found.");
+                }
+                var dbResponse = _attendanceRepo.GetHolidaysForInstitute(collegeId ,year);
+
+                if (dbResponse.Result == "Y")
+                {
+                    return ServiceResult<object>.SuccessResponse(dbResponse.Data, dbResponse.Message);
+                }
+                return ServiceResult<object>.FailureResponse(dbResponse.Message);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "GetHolidaysForInstitute");
+                return ServiceResult<object>.FailureResponse("Unable to fetch the holidays. Please try after some time");
+            }
+        }
+        public async Task<ServiceResult<object>> SaveCollegeHoliday(string collegeLoginId, SaveCollegeHolidayRequest request)
+        {
+            try
+            {
+                long collegeId = _attendanceRepo.GetInstituteIDByInstituteCode(collegeLoginId);
+
+                if (collegeId <= 0)
+                {
+                    return ServiceResult<object>.FailureResponse("College not found.");
+                }
+                var dbResponse = _attendanceRepo.SaveCollegeHoliday(collegeId, request);
+
+                if (dbResponse.Result == "Y")
+                {
+                    return ServiceResult<object>.SuccessResponse(dbResponse.Data, dbResponse.Message);
+                }
+                return ServiceResult<object>.FailureResponse(dbResponse.Message);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "SaveCollegeHoliday");
+                return ServiceResult<object>.FailureResponse("Unable to fetch the holidays. Please try after some time");
+            }
+        }
+        public async Task<ServiceResult<object>> RemoveCollegeHoliday(string collegeLoginId, RemoveCollegeHolidayRequest request)
+        {
+            try
+            {
+                long collegeId = _attendanceRepo.GetInstituteIDByInstituteCode(collegeLoginId);
+
+                if (collegeId <= 0)
+                {
+                    return ServiceResult<object>.FailureResponse("College not found.");
+                }
+                var dbResponse = _attendanceRepo.RemoveCollegeHoliday(collegeId, request);
+
+                if (dbResponse.Result == "Y")
+                {
+                    return ServiceResult<object>.SuccessResponse(dbResponse.Data, dbResponse.Message);
+                }
+                return ServiceResult<object>.FailureResponse(dbResponse.Message);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "RemoveCollegeHoliday");
+                return ServiceResult<object>.FailureResponse("Unable to fetch the holidays. Please try after some time");
+            }
+        }
+        public async Task<ServiceResult<object>> SaveCollegeWeekOffException(string collegeLoginId, SaveCollegeWeekOffExceptionRequest request)
+        {
+            try
+            {
+                long collegeId = _attendanceRepo.GetInstituteIDByInstituteCode(collegeLoginId);
+
+                if (collegeId <= 0)
+                {
+                    return ServiceResult<object>.FailureResponse("College not found.");
+                }
+                var dbResponse = _attendanceRepo.SaveCollegeWeekOffException(collegeId, request);
+
+                if (dbResponse.Result == "Y")
+                {
+                    return ServiceResult<object>.SuccessResponse(dbResponse.Data, dbResponse.Message);
+                }
+                return ServiceResult<object>.FailureResponse(dbResponse.Message);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "SaveCollegeWeekOffException");
+                return ServiceResult<object>.FailureResponse("Unable to fetch the holidays. Please try after some time");
+            }
+        }
+        #endregion
         public async Task<ServiceResult<object>> GetInstituteSummaryByDate(string instituteCode, long userTypeId, long courseId, long batchId,DateTime? attendanceDate)
         {
             try

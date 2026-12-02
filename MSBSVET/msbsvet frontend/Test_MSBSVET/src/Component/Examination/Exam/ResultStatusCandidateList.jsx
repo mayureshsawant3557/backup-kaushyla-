@@ -1,4 +1,3 @@
-
 import React, { useContext, useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { ThemeContext } from "../../Context/ThemeContext";
@@ -8,9 +7,10 @@ import agent from "../../../lib/api/agent";
 import {
   GetCandidateForEvaluationMarksAPI,
   candidateForEvaluationMarksReportDownload,
+  evaluationMarksReportDownload,
 } from "../../../Endpoints_All/Examination/Exam";
 import FilteredTableComponent from "../../formcomponent/FilteredTableComponent";
-
+import { useAuth } from "../../../Hooks/AuthContext";
 
 const InfoItem = ({ label, value }) => (
   <div className="text-gray-700">
@@ -54,7 +54,6 @@ const ReportLink = ({ value, label }) => {
   );
 };
 
-
 const PrintEvaluationButton = ({ value }) => {
   const parsed = resolveReportLink(value, "Print Evaluation Report");
   if (!parsed?.href) return <span className="text-gray-400 text-xs">-</span>;
@@ -75,12 +74,19 @@ const ResultStatusCandidateList = ({
 } = {}) => {
   const { color } = useContext(ThemeContext);
   const navigate = useNavigate();
+  const { userInfo } = useAuth();
   const [searchParams] = useSearchParams();
 
-
-  const batchId = batchIdProp ?? searchParams.get("batchId") ?? searchParams.get("P1");
-  const subjectType = subjectTypeProp ?? searchParams.get("subjectType") ?? searchParams.get("P2");
-  const subjectCode = subjectCodeProp ?? searchParams.get("subjectCode") ?? searchParams.get("P3");
+  const batchId =
+    batchIdProp ?? searchParams.get("batchId") ?? searchParams.get("P1");
+  const subjectType =
+    subjectTypeProp ??
+    searchParams.get("subjectType") ??
+    searchParams.get("P2");
+  const subjectCode =
+    subjectCodeProp ??
+    searchParams.get("subjectCode") ??
+    searchParams.get("P3");
 
   const evaluationSubjectId =
     evaluationSubjectIdProp ??
@@ -93,10 +99,12 @@ const ResultStatusCandidateList = ({
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
-
   const loadCandidateList = async () => {
     if (!batchId || !subjectType || !subjectCode) {
-      SwalHelper.warning("Missing Information", "Required details are missing to load candidates.");
+      SwalHelper.warning(
+        "Missing Information",
+        "Required details are missing to load candidates.",
+      );
       return;
     }
 
@@ -115,14 +123,14 @@ const ResultStatusCandidateList = ({
 
       const data = res?.data?.Data ?? {};
 
-
       const headerInfo = data.HeaderInfo ?? data.Table?.[0] ?? null;
       const subjectInfo = data.SubjectInfo ?? data.Table1?.[0] ?? null;
       const candidateRows = data.CandidateList ?? data.Table2 ?? [];
 
-     
       const mergedHeader =
-        headerInfo || subjectInfo ? { ...(headerInfo || {}), ...(subjectInfo || {}) } : null;
+        headerInfo || subjectInfo
+          ? { ...(headerInfo || {}), ...(subjectInfo || {}) }
+          : null;
 
       setHeader(mergedHeader);
       setCandidates(candidateRows);
@@ -131,7 +139,10 @@ const ResultStatusCandidateList = ({
         SwalHelper.warning("No Data", "No candidates found for this subject.");
       }
     } catch (err) {
-      SwalHelper.error("Error", "Failed to load candidate list. Please try again.");
+      SwalHelper.error(
+        "Error",
+        "Failed to load candidate list. Please try again.",
+      );
     } finally {
       setLoading(false);
     }
@@ -139,43 +150,86 @@ const ResultStatusCandidateList = ({
 
   const handleDownloadReport = async () => {
     if (!batchId || !subjectType || !subjectCode) {
-      SwalHelper.warning("Missing Information", "Required details are missing to download the report.");
+      SwalHelper.warning(
+        "Missing Information",
+        "Required details are missing to download the report.",
+      );
       return;
     }
 
     setDownloading(true);
+
     try {
       const requestParams = {
-        batchId: batchId,
+        batchId,
         examSubjectType: subjectType,
-        subjectCode: subjectCode,
-        evaluationSubjectId: evaluationSubjectId,
+        subjectCode,
+        evaluationSubjectId: 0,
+        // evaluationSubjectId: evaluationSubjectId || 0,
+        userLoginId: userInfo?.UserLoginID || "",
       };
 
-      const res = await agent.get(candidateForEvaluationMarksReportDownload, {
+      SwalHelper.loading(
+        "Preparing PDF…",
+        "Please wait while the report is being generated.",
+      );
+
+      const res = await agent.get(evaluationMarksReportDownload, {
         params: requestParams,
         responseType: "blob",
       });
 
-      const contentType = res?.headers?.["content-type"] || "application/octet-stream";
-      const blob = new Blob([res.data], { type: contentType });
+      const blob = res.data;
+      const contentType = blob?.type || res?.headers?.["content-type"] || "";
 
+      // Handle JSON or other non-PDF responses
+      if (!contentType.toLowerCase().includes("pdf")) {
+        const responseText = await blob.text();
+
+        let message = "Report could not be generated.";
+
+        try {
+          const json = JSON.parse(responseText);
+          message = json?.Message || json?.message || json?.title || message;
+        } catch {
+          if (responseText) {
+            message = responseText;
+          }
+        }
+
+        throw new Error(message);
+      }
+
+      // Get filename from response headers, if provided
       const disposition = res?.headers?.["content-disposition"] || "";
-      const filenameMatch = disposition.match(/filename\*?=(?:UTF-8''|")?([^";\n]+)"?/i);
+
+      const filenameMatch = disposition.match(
+        /filename\*?=(?:UTF-8''|")?([^";\n]+)"?/i,
+      );
+
       const fileName = filenameMatch?.[1]
-        ? decodeURIComponent(filenameMatch[1])
+        ? decodeURIComponent(filenameMatch[1].trim())
         : `EvaluationMarksReport_${batchId}_${subjectCode}.pdf`;
 
+      // Download the PDF
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
+
       link.href = url;
-      link.setAttribute("download", fileName);
+      link.download = fileName;
+
       document.body.appendChild(link);
       link.click();
       link.remove();
+
       window.URL.revokeObjectURL(url);
+      SwalHelper.close();
     } catch (err) {
-      SwalHelper.error("Error", "Failed to download the evaluation marks report. Please try again.");
+      SwalHelper.error(
+        "Error",
+        err?.message ||
+          "Failed to download the evaluation marks report. Please try again.",
+      );
     } finally {
       setDownloading(false);
     }
@@ -183,25 +237,46 @@ const ResultStatusCandidateList = ({
 
   useEffect(() => {
     loadCandidateList();
-
   }, [batchId, subjectType, subjectCode, evaluationSubjectId]);
 
-
   const columns = [
-    { key: "srNo", header: "Sr. No.", render: (_row, _col, index) => index + 1 },
-    { key: "ApplicationIDDisplay", header: "ApplicationID" },
-    { key: "CandidateName", header: "Candidate Name" },
-    { key: "CandidateStatus", header: "Status" },
-    { key: "Attendance", header: "Attendance" },
-    { key: "ObtainedMarks", header: "Obtained Marks" },
-    { key: "Result", header: "Result" },
-    { key: "Remark", header: "Remark" },
-    { key: "PrintEvaluationReport", header: "Evaluation Report" },
+    {
+      key: "srNo",
+      header: "Sr. No.",
+      className: "text-center",
+      render: (_row, _col, index) => index + 1,
+    },
+    {
+      key: "ApplicationIDDisplay",
+      header: "ApplicationID",
+      className: "text-center",
+    },
+    {
+      key: "CandidateName",
+      header: "Candidate Name",
+      className: "text-center",
+    },
+    { key: "CandidateStatus", header: "Status", className: "text-center" },
+    { key: "Attendance", header: "Attendance", className: "text-center" },
+    {
+      key: "ObtainedMarks",
+      header: "Obtained Marks",
+      className: "text-center",
+    },
+    { key: "Result", header: "Result", className: "text-center" },
+    { key: "Remark", header: "Remark", className: "text-center" },
+    // { key: "PrintEvaluationReport", header: "Evaluation Report" },
   ];
 
   const renderCandidateCell = (item, column) => {
     if (column.key === "PrintEvaluationReport") {
       return <PrintEvaluationButton value={item[column.key]} />;
+    }
+    if (column.key === "Remark") {
+      return item.Remark?.trim() || "-";
+    }
+    if (column.key === "Attendance") {
+      return item.Attendance == 1 ? "Present" : "Absent";
     }
     return undefined;
   };
@@ -225,15 +300,14 @@ const ResultStatusCandidateList = ({
               <FaDownload />
               {downloading ? "Downloading..." : "Download Report"}
             </button>
-            <button
+            {/* <button
               onClick={() => navigate(-1)}
               className="flex items-center gap-1 text-xs font-semibold text-gray-600 hover:text-gray-900"
             >
               <FaArrowLeft /> Back
-            </button>
+            </button> */}
           </div>
         </div>
-
 
         <div className="px-5 pt-4 pb-5">
           {loading && !header ? (
@@ -253,14 +327,23 @@ const ResultStatusCandidateList = ({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-1.5 mb-1.5 text-[14px]">
                 <InfoItem label="Batch ID" value={header?.BatchID ?? batchId} />
-                <InfoItem label="Batch Status" value={header?.BatchStatusName} />
+                <InfoItem
+                  label="Batch Status"
+                  value={header?.BatchStatusName}
+                />
                 <InfoItem label="Exam Type" value={header?.ExamType} />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-1.5 mb-1.5 text-[14px]">
-                <InfoItem label="Batch Start Date" value={header?.BatchStartDate} />
+                <InfoItem
+                  label="Batch Start Date"
+                  value={header?.BatchStartDate}
+                />
                 <InfoItem label="Batch End Date" value={header?.BatchEndDate} />
-                <InfoItem label="Admission Last Date" value={header?.AdmissionLastDate} />
+                <InfoItem
+                  label="Admission Last Date"
+                  value={header?.AdmissionLastDate}
+                />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-1.5 mb-1.5 text-[14px]">
@@ -271,8 +354,14 @@ const ResultStatusCandidateList = ({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-1.5 mb-1.5 text-[14px]">
                 <InfoItem label="Examination" value={header?.Examination} />
-                <InfoItem label="Hall Ticket Issuance Date" value={header?.HallTicketIssuanceDate} />
-                <InfoItem label="Exam Start Date" value={header?.ExamStartDate} />
+                <InfoItem
+                  label="Hall Ticket Issuance Date"
+                  value={header?.HallTicketIssuanceDate}
+                />
+                <InfoItem
+                  label="Exam Start Date"
+                  value={header?.ExamStartDate}
+                />
               </div>
 
               <div className="mb-1.5 text-[14px]">
@@ -298,7 +387,10 @@ const ResultStatusCandidateList = ({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-1.5 mb-1.5 text-[14px]">
-                <InfoItem label="Subject Type" value={header?.SubjectType ?? subjectType} />
+                <InfoItem
+                  label="Subject Type"
+                  value={header?.SubjectType ?? subjectType}
+                />
                 <InfoItem label="Date" value={header?.ExamDate} />
                 <InfoItem label="Time" value={header?.ExamTime} />
               </div>
@@ -311,11 +403,17 @@ const ResultStatusCandidateList = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-1.5 text-[14px]">
                 <div>
                   Attendance Report{" "}
-                  <ReportLink value={header?.AttendanceReportPath} label="Attendance Report" />
+                  <ReportLink
+                    value={header?.AttendanceReportPath}
+                    label="Attendance Report"
+                  />
                 </div>
                 <div>
                   Evaluation Report{" "}
-                  <ReportLink value={header?.EvaluationReportPath} label="Evaluation Report" />
+                  <ReportLink
+                    value={header?.EvaluationReportPath}
+                    label="Evaluation Report"
+                  />
                 </div>
               </div>
             </>
@@ -324,7 +422,6 @@ const ResultStatusCandidateList = ({
 
         <hr />
 
- 
         <div className="px-5 py-5">
           <FilteredTableComponent
             data={candidates}
@@ -346,6 +443,15 @@ const ResultStatusCandidateList = ({
             emptyStateSubMessage="No candidates found for this subject."
           />
         </div>
+        <div className="flex justify-end pr-4 pb-2">
+        <button
+              onClick={() => navigate(-1)}
+              className="rounded bg-red-600 px-6 py-2 text-sm font-medium text-white transition hover:bg-red-700"
+            >
+              
+              Back
+            </button>
+      </div>
       </fieldset>
     </div>
   );

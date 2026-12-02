@@ -172,7 +172,7 @@ const Chatbot = () => {
             >
                 {/* Using rotating_gear.gif image */}
                 <img
-                    src="/react/rotating_gear2.gif"  // imported from public folder   
+                    src="/rotating_gear2.gif"  // imported from public folder   
                     alt="Chatbot"
                     className="w-full h-full object-cover"
                 />

@@ -281,7 +281,7 @@ const InstituteDash = () => {
         const hash = P1.toString().getHashCode().toString();
 
         window.open(
-            `${window.location.origin}/React/PrintLOI?P1=${P1}&P2=${hash}`,
+            `${window.location.origin}/PrintLOI?P1=${P1}&P2=${hash}`,
             '_blank',
             'width=1000,height=600,resizable=yes,scrollbars=yes'
         );
@@ -291,7 +291,7 @@ const InstituteDash = () => {
         const hash = P1.toString().getHashCode().toString();
 
         window.open(
-            `${window.location.origin}/React/LOIApplicationPrintForm?P1=${P1}&P2=${hash}`,
+            `${window.location.origin}/LOIApplicationPrintForm?P1=${P1}&P2=${hash}`,
             '_blank',
             'width=1000,height=600,resizable=yes,scrollbars=yes'
         );

@@ -36,7 +36,7 @@ namespace Portal.Entities.Exam
 		public string MiddleNameExternalExaminer { get; set; }
 		public string LastNameExternalExaminer { get; set; }
 		public string MobileNoExternalExaminer { get; set; }
-		public int EvalutionSubjectID { get; set; }
+		//public int EvalutionSubjectID { get; set; }
 
 
 	}

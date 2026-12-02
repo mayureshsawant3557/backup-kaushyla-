@@ -56,8 +56,8 @@ const CourseDetailsModal = ({ isOpen, onClose, instituteCode, courseCode }) => {
     } catch (err) {
       setError(
         err.response?.data?.Message ||
-          err.response?.data?.message ||
-          err.message,
+        err.response?.data?.message ||
+        err.message,
       );
     } finally {
       setLoading(false);
@@ -120,7 +120,7 @@ const CourseDetailsModal = ({ isOpen, onClose, instituteCode, courseCode }) => {
                       {label}:
                     </label>
                     <p className="mt-1 text-sm text-gray-900">
-                      {courseDetails[key] || "N/A"}
+                      {courseDetails[key] ?? "N/A"}
                     </p>
                   </div>
                 ))}
@@ -143,7 +143,7 @@ const CourseDetailsModal = ({ isOpen, onClose, instituteCode, courseCode }) => {
                       {label}:
                     </label>
                     <p className="mt-1 text-sm text-gray-900">
-                      {courseDetails[key] || "N/A"}
+                      {courseDetails[key] ?? "N/A"}
                     </p>
                   </div>
                 ))}
@@ -187,7 +187,7 @@ const CourseModal = ({ isOpen, onClose, courseId }) => {
       setError(null);
 
       const response = await agent.get(`${GetCourseDetails}/${courseId}`);
-
+      
       const detailsJson = response.data;
 
       if (detailsJson?.Status === "Success" && detailsJson?.Data) {
@@ -239,7 +239,7 @@ const CourseModal = ({ isOpen, onClose, courseId }) => {
               {[
                 [
                   t("instituteSearch.modals.fields.courseApprovedBy"),
-                  "CourseApprovedBy",
+                  "CourseApprover",
                 ],
                 [t("instituteSearch.modals.fields.sector"), "Sector"],
                 [t("instituteSearch.modals.fields.courseType"), "CourseType"],
@@ -255,7 +255,7 @@ const CourseModal = ({ isOpen, onClose, courseId }) => {
                   </div>
                   <div className="w-2/3">
                     <p className="text-sm text-gray-900">
-                      {courseDetails[key] || "N/A"}
+                      {courseDetails[key] ?? "N/A"}
                     </p>
                   </div>
                 </div>
@@ -288,7 +288,7 @@ const CourseModal = ({ isOpen, onClose, courseId }) => {
                       </div>
                       <div className="w-1/3">
                         <p className="text-sm text-gray-900">
-                          {courseDetails[key] || "N/A"}
+                          {courseDetails[key] ?? "N/A"}
                         </p>
                       </div>
                     </div>
@@ -317,7 +317,7 @@ const CourseModal = ({ isOpen, onClose, courseId }) => {
                       </div>
                       <div className="w-1/3">
                         <p className="text-sm text-gray-900">
-                          {courseDetails[key] || "N/A"}
+                          {courseDetails[key] ?? "N/A"}
                         </p>
                       </div>
                     </div>
@@ -397,6 +397,7 @@ const InstituteSearchForm = () => {
   const [selectedInstituteCode, setSelectedInstituteCode] = useState("");
   const [selectedCourseCode, setSelectedCourseCode] = useState("");
   const [selectedCourseId, setSelectedCourseId] = useState(null);
+  const [locationLocked, setLocationLocked] = useState(false);
 
   const API_BASE = baseURL;
 
@@ -498,7 +499,7 @@ const InstituteSearchForm = () => {
       const top = window.screenY + (window.outerHeight - popupHeight) / 2;
 
       window.open(
-        `${window.location.origin}/React/InstituteDetailsPrint?instituteId=${instituteId}&courseCode=0`,
+        `${window.location.origin}/InstituteDetailsPrint?instituteId=${instituteId}&courseCode=0`,
         "InstituteDetailsPrint",
         `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`,
       );
@@ -547,17 +548,16 @@ const InstituteSearchForm = () => {
     if (column.key === "FullTimePartTime") {
       return (
         <span
-          className={`px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${
-            item.FullTimePartTime === "Full Time" ||
+          className={`px-2 py-1 rounded-full text-xs font-medium whitespace-nowrap ${item.FullTimePartTime === "Full Time" ||
             item.FullTimePartTime === "FULL TIME"
-              ? "bg-green-100 text-green-800"
-              : item.FullTimePartTime === "PART TIME"
-                ? "bg-yellow-100 text-yellow-800"
-                : "bg-gray-100 text-gray-700"
-          }`}
+            ? "bg-green-100 text-green-800"
+            : item.FullTimePartTime === "PART TIME"
+              ? "bg-yellow-100 text-yellow-800"
+              : "bg-gray-100 text-gray-700"
+            }`}
         >
           {item.FullTimePartTime === "Full Time" ||
-          item.FullTimePartTime === "FULL TIME"
+            item.FullTimePartTime === "FULL TIME"
             ? t("instituteSearch.badges.fullTime")
             : item.FullTimePartTime === "PART TIME"
               ? t("instituteSearch.badges.partTime")
@@ -581,7 +581,12 @@ const InstituteSearchForm = () => {
         { value: "0", label: "All" },
         ...items
           .filter((item) => item.Group !== "-1")
-          .map((item) => ({ value: item.Value, label: item.Text })),
+          .map((item) => ({
+            value: String(item.Value),
+            label: item.Text,
+            group: item.Group,
+            group2: item.Group2,
+          })),
       ];
       setDropdownOptions((prev) => ({ ...prev, [key]: transformedData }));
     } catch (error) {
@@ -664,6 +669,7 @@ const InstituteSearchForm = () => {
 
   useEffect(() => {
     fetchDropdownData("GetMasterRegion", "region");
+    
     fetchDropdownData("GetMasterDistrict", "district");
     fetchDropdownData("GetMasterTaluka", "taluka");
     fetchDropdownData("GetMasterSector", "sector");
@@ -706,21 +712,106 @@ const InstituteSearchForm = () => {
     initialParamProcessed,
   ]);
 
+
   const handleChange = (field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    // Institute selected: automatically populate location
+    if (field === "instituteID") {
+      const institute = dropdownOptions.institute.find(
+        (item) => item.value === String(value)
+      );
+
+      // All selected: restore the normal dropdown behavior
+      if (!institute || value === "0") {
+        setLocationLocked(false);
+
+        setDropdownOptions((prev) => ({
+          ...prev,
+          district: [
+            { value: "0", label: "All" },
+            ...prev.district.filter((item) => item.value !== "0"),
+          ],
+          taluka: [
+            { value: "0", label: "All" },
+            ...prev.taluka.filter((item) => item.value !== "0"),
+          ],
+        }));
+
+        setFormData((prev) => ({
+          ...prev,
+          instituteID: "0",
+          regionID: "0",
+          districtID: "0",
+          talukaID: "0",
+        }));
+
+        return;
+      }
+
+
+      const districtID = String(institute.group ?? "");
+
+      const district = dropdownOptions.district.find(
+        item => String(item.value) === districtID
+      );
+
+      const regionIDFromDistrict = String(district?.group2 ?? "");
+
+      const region = dropdownOptions.region.find(
+        item => String(item.value) === regionIDFromDistrict
+      );
+
+      const regionID = region?.value ?? "0";
+
+
+
+
+      // Filter Taluka using District ID and Region ID
+      const filteredTalukas = dropdownOptions.taluka.filter(
+        (item) =>
+          item.value === "0" ||
+          (
+            String(item.group) === districtID &&
+            String(item.group2) === regionID
+          )
+      );
+
+      setDropdownOptions((prev) => ({
+        ...prev,
+        taluka: filteredTalukas,
+      }));
+
+      setFormData((prev) => ({
+        ...prev,
+        instituteID: String(value),
+        districtID,
+        regionID,
+        talukaID: "0",
+      }));
+
+      setLocationLocked(true);
+      return;
+    }
+
+    setFormData((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
 
     if (field === "regionID" || field === "districtID") {
       const newParams = new URLSearchParams(urlSearchParams);
+
       if (field === "regionID") {
         value && value !== "0"
           ? newParams.set("P1", value)
           : newParams.delete("P1");
       }
+
       if (field === "districtID") {
         value && value !== "0"
           ? newParams.set("P2", value)
           : newParams.delete("P2");
       }
+
       setUrlSearchParams(newParams);
     }
 
@@ -728,6 +819,7 @@ const InstituteSearchForm = () => {
       setErrors((prev) => ({ ...prev, [field]: false }));
     }
   };
+
 
   const handleReset = () => {
     setFormData({
@@ -850,6 +942,10 @@ const InstituteSearchForm = () => {
                 loading={loading[optionKey] || false}
                 loadingText={getLoadingText(optionKey)}
                 className="w-full text-sm"
+                disabled={
+                  locationLocked &&
+                  (field === "regionID" || field === "districtID")
+                }
               />
             </div>
           ))}

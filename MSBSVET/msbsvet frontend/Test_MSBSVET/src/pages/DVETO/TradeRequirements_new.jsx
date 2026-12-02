@@ -19,6 +19,9 @@ import {
 } from "../../Endpoints_All/ITISpecification/itiSpecification";
 import { getIp } from "../../Endpoints_All/Utils/fileUpload";
 
+import usePageAccess from "../../Hooks/activityManager";
+
+
 const TradeRequirements = ({ onBack }) => {
     const { color } = useContext(ThemeContext);
     const printRef = useRef();
@@ -79,6 +82,11 @@ const TradeRequirements = ({ onBack }) => {
         StateItemsCount: 0,
         StateFund: 0,
     });
+
+    const { access, load, error } = usePageAccess(
+        userInfo.UserID,
+        "Requirement"
+    );
 
     // ============ CONSTANTS ============
     const API_BASE_URL = ITISpecification;
@@ -871,14 +879,33 @@ const TradeRequirements = ({ onBack }) => {
             return;
         }
 
+        // const itemsWithTotal = getItemsWithTotal();
+        // if (itemsWithTotal.length === 0) {
+        //     Swal.fire({
+        //         title: "No Items to Submit",
+        //         text: "Please add funding amounts to at least one item before submitting.",
+        //         icon: "warning",
+        //     });
+        //     return;
+        // }
+
         const itemsWithTotal = getItemsWithTotal();
+
         if (itemsWithTotal.length === 0) {
-            Swal.fire({
-                title: "No Items to Submit",
-                text: "Please add funding amounts to at least one item before submitting.",
+            const result = await Swal.fire({
+                title: "No Funding Amount Entered",
+                text: "All funding amounts are zero or empty. Do you want to continue submitting with zero values?",
                 icon: "warning",
+                showCancelButton: true,
+                confirmButtonText: "Yes, Continue",
+                cancelButtonText: "Cancel",
+                reverseButtons: true,
+                allowOutsideClick: false,
             });
-            return;
+
+            if (!result.isConfirmed) {
+                return;
+            }
         }
 
         if (isActivityValid !== 1) {
@@ -918,6 +945,10 @@ const TradeRequirements = ({ onBack }) => {
             }
             else if (userInfo.UserTypeID === 13) {
                  mobileResponse = await agent.get(`${ROGetRoManagementTypeByRoID}/${userInfo.UserID}/1`);
+
+            }
+            else if (userInfo.UserTypeID === 21) {
+                mobileResponse = await agent.get(`${DVETOGetDvetoManagementTypeByDvetoID}/${userInfo.UserID}/6`);
 
             }
 
@@ -964,76 +995,213 @@ const TradeRequirements = ({ onBack }) => {
         }
     };
 
-    const submitRequirements = async () => {
-        if (rowsWithValidationError.size > 0 || rowsPendingValidation.size > 0) return;
+    // const submitRequirements = async () => {
+    //     if (rowsWithValidationError.size > 0 || rowsPendingValidation.size > 0) return;
 
-        const itemsToSave = getAllItemsWithChanges();
+    //     const itemsToSave = getAllItemsWithChanges();
+
+    //     try {
+    //         setLoading(true);
+    //         let submittedCount = 0;
+    //         let failedCount = 0;
+
+    //         for (const item of itemsToSave) {
+    //             try {
+    //                 const requestData = {
+    //                     UserID: userInfo.UserID,
+    //                     CollegeID: userInfo.UserLoginID,
+    //                     ItemID: item.itemId,
+    //                     SectorID: item.sectorId,
+    //                     CategoryID: item.categoryId,
+    //                     DistrictFund: item.districtFund || 0,
+    //                     PPP: item.ppp || 0,
+    //                     StateFund: item.stateFund || 0,
+    //                     RequiredAsPerNorms: item.requiredAsPerNorms || 0,
+    //                     Available: item.available || 0,
+    //                     FinancialYear: FINANCIAL_YEAR,
+    //                     IPAddress: ipAddress,
+    //                     Operation: "SUBMIT",
+    //                 };
+
+    //                 const response = await agent.post(
+    //                     `${API_BASE_URL}/SaveSingleRequirement`,
+    //                     requestData
+    //                 );
+
+    //                 if (response.data.Status === "Success") {
+    //                     submittedCount++;
+    //                 } else {
+    //                     failedCount++;
+    //                 }
+    //             } catch (error) {
+    //                 failedCount++;
+    //                 console.error(`Error submitting item ${item.itemId}:`, error);
+    //             }
+    //         }
+
+    //         await loadExistingRequirements(userInfo.UserID,FINANCIAL_YEAR);
+    //         await loadProposedTotals(userInfo.UserID);
+
+    //         if (submittedCount > 0) {
+    //             Swal.fire({
+    //                 title: "Submit Complete!",
+    //                 text: `Successfully submitted ${submittedCount} items${failedCount > 0 ? ` (${failedCount} failed)` : ""
+    //                     }`,
+    //                 icon: submittedCount === itemsToSave.length ? "success" : "warning",
+    //                 timer: 3000,
+    //                 showConfirmButton: false,
+    //             });
+    //         } else {
+    //             Swal.fire({
+    //                 title: "Submit Failed",
+    //                 text: "No items were submitted successfully.",
+    //                 icon: "error",
+    //             });
+    //         }
+    //     } catch (error) {
+    //         console.error("Error submitting:", error);
+    //         Swal.fire({
+    //             title: "Submit Failed",
+    //             text: "An error occurred while submitting requirements.",
+    //             icon: "error",
+    //         });
+    //     } finally {
+    //         setLoading(false);
+    //     }
+    // };
+    const submitRequirements = async () => {
+        if (
+            rowsWithValidationError.size > 0 ||
+            rowsPendingValidation.size > 0
+        ) {
+            Swal.fire({
+                title: "Invalid Data",
+                text: "Please correct validation errors before submitting.",
+                icon: "warning",
+            });
+            return false;
+        }
+
+        if (!items || items.length === 0) {
+            Swal.fire({
+                title: "No Items Available",
+                text: "No item is available to save.",
+                icon: "warning",
+            });
+            return false;
+        }
 
         try {
             setLoading(true);
-            let submittedCount = 0;
-            let failedCount = 0;
 
-            for (const item of itemsToSave) {
-                try {
-                    const requestData = {
-                        UserID: userInfo.UserID,
-                        CollegeID: userInfo.UserLoginID,
-                        ItemID: item.itemId,
-                        SectorID: item.sectorId,
-                        CategoryID: item.categoryId,
-                        DistrictFund: item.districtFund || 0,
-                        PPP: item.ppp || 0,
-                        StateFund: item.stateFund || 0,
-                        RequiredAsPerNorms: item.requiredAsPerNorms || 0,
-                        Available: item.available || 0,
-                        FinancialYear: FINANCIAL_YEAR,
-                        IPAddress: ipAddress,
-                        Operation: "SUBMIT",
-                    };
+            // Check only actual editable form fields.
+            const hasAnyFormData = items.some((item) =>
+                [
+                    item.districtFund,
+                    item.ppp,
+                    item.stateFund,
+                    item.requiredAsPerNorms,
+                    item.available,
+                ].some(
+                    (value) =>
+                        value !== null &&
+                        value !== undefined &&
+                        String(value).trim() !== "" &&
+                        Number(value) !== 0
+                )
+            );
 
-                    const response = await agent.post(
-                        `${API_BASE_URL}/SaveSingleRequirement`,
-                        requestData
+            // Empty form: one record only.
+            // Filled form: preserve the existing normal behavior.
+            const itemsToSubmit = hasAnyFormData
+                ? getAllItemsWithChanges()
+                : [items[0]];
+
+            if (itemsToSubmit.length === 0) {
+                Swal.fire({
+                    title: "No Items to Submit",
+                    text: "No items are available to save.",
+                    icon: "warning",
+                });
+                return false;
+            }
+
+            for (const item of itemsToSubmit) {
+                const zeroSubmission = !hasAnyFormData;
+
+                const requestData = {
+                    UserID: userInfo.UserID,
+                    CollegeID: userInfo.UserLoginID,
+                    ItemID: item.itemId,
+                    SectorID: item.sectorId,
+                    CategoryID: item.categoryId,
+                    DistrictFund: zeroSubmission
+                        ? 0
+                        : Number(item.districtFund) || 0,
+                    PPP: zeroSubmission
+                        ? 0
+                        : Number(item.ppp) || 0,
+                    StateFund: zeroSubmission
+                        ? 0
+                        : Number(item.stateFund) || 0,
+                    RequiredAsPerNorms: zeroSubmission
+                        ? 0
+                        : Number(item.requiredAsPerNorms) || 0,
+                    Available: zeroSubmission
+                        ? 0
+                        : Number(item.available) || 0,
+                    FinancialYear: FINANCIAL_YEAR,
+                    IPAddress: ipAddress,
+                    Operation: "SUBMIT"
+                };
+
+                const response = await agent.post(
+                    `${API_BASE_URL}/SaveSingleRequirement`,
+                    requestData
+                );
+
+                if (response.data?.Status !== "Success") {
+                    throw new Error(
+                        response.data?.Message || "Failed to save requirement."
                     );
-
-                    if (response.data.Status === "Success") {
-                        submittedCount++;
-                    } else {
-                        failedCount++;
-                    }
-                } catch (error) {
-                    failedCount++;
-                    console.error(`Error submitting item ${item.itemId}:`, error);
                 }
             }
 
-            await loadExistingRequirements(userInfo.UserID,FINANCIAL_YEAR);
-            await loadProposedTotals(userInfo.UserID);
+            await loadExistingRequirements(
+                userInfo.UserID,
+                FINANCIAL_YEAR
+            );
 
-            if (submittedCount > 0) {
-                Swal.fire({
-                    title: "Submit Complete!",
-                    text: `Successfully submitted ${submittedCount} items${failedCount > 0 ? ` (${failedCount} failed)` : ""
-                        }`,
-                    icon: submittedCount === itemsToSave.length ? "success" : "warning",
-                    timer: 3000,
-                    showConfirmButton: false,
-                });
-            } else {
-                Swal.fire({
-                    title: "Submit Failed",
-                    text: "No items were submitted successfully.",
-                    icon: "error",
-                });
-            }
+            await loadProposedTotals(
+                userInfo.UserID,
+                FINANCIAL_YEAR
+            );
+
+            setHasUnsavedChanges(false);
+            setIsSubmitted(true);
+
+            await Swal.fire({
+                title: "Success",
+                text: hasAnyFormData
+                    ? "Requirements submitted successfully."
+                    : "One record with zero values has been saved successfully.",
+                icon: "success",
+            });
+
+            return true;
         } catch (error) {
-            console.error("Error submitting:", error);
+            console.error("Submission error:", error);
+
             Swal.fire({
-                title: "Submit Failed",
-                text: "An error occurred while submitting requirements.",
+                title: "Submission Failed",
+                text:
+                    error?.response?.data?.Message ||
+                    error?.message ||
+                    "Failed to save requirements.",
                 icon: "error",
             });
+
+            return false;
         } finally {
             setLoading(false);
         }
@@ -1276,7 +1444,7 @@ const TradeRequirements = ({ onBack }) => {
             min: 0,
             step: 1,
             placeholder: "0",
-            headerClassName: "text-center bg-blue-100",
+            //headerClassName: "text-center bg-blue-100",
             className: "text-center",
             sortable: false,
             width: "120px",
@@ -1290,7 +1458,7 @@ const TradeRequirements = ({ onBack }) => {
             min: 0,
             step: 1,
             placeholder: "0",
-            headerClassName: "text-center bg-blue-50",
+            //headerClassName: "text-center bg-blue-50",
             className: "text-center",
             sortable: false,
             width: "110px",
@@ -1304,7 +1472,7 @@ const TradeRequirements = ({ onBack }) => {
             min: 0,
             step: 1,
             placeholder: "0",
-            headerClassName: "text-center bg-blue-50",
+           // headerClassName: "text-center bg-blue-50",
             className: "text-center",
             sortable: false,
             width: "110px",
@@ -1318,7 +1486,7 @@ const TradeRequirements = ({ onBack }) => {
             min: 0,
             step: 1,
             placeholder: "0",
-            headerClassName: "text-center bg-pink-200",
+           // headerClassName: "text-center bg-pink-200",
             className: "text-center",
             sortable: false,
             width: "110px",
@@ -1332,7 +1500,7 @@ const TradeRequirements = ({ onBack }) => {
             min: 0,
             step: 1,
             placeholder: "0",
-            headerClassName: "text-center bg-yellow-200",
+            //headerClassName: "text-center bg-yellow-200",
             className: "text-center",
             sortable: false,
             width: "110px",
@@ -1346,7 +1514,7 @@ const TradeRequirements = ({ onBack }) => {
             min: 0,
             step: 1,
             placeholder: "0",
-            headerClassName: "text-center bg-green-200",
+            //headerClassName: "text-center bg-green-200",
             className: "text-center",
             sortable: false,
             width: "120px",
@@ -1356,7 +1524,7 @@ const TradeRequirements = ({ onBack }) => {
             key: "total",
             header: "Total",
             type: "currency",
-            headerClassName: "text-center bg-purple-100",
+            //headerClassName: "text-center bg-purple-100",
             className: "text-center font-semibold",
             width: "100px",
         },
@@ -1637,6 +1805,22 @@ const TradeRequirements = ({ onBack }) => {
         };
     }, []);
 
+    // if (access?.IsAllowed !== 1) {
+    //     return (
+    //         <div className="min-h-[60vh] flex items-center justify-center p-6">
+    //             <div className="max-w-md text-center rounded-xl border bg-white p-8 shadow-sm">
+    //                 <div className="text-4xl mb-4">🔒</div>
+    //                 <h2 className="text-xl font-bold text-gray-800">
+    //                     {access?.activityStatus || "Activity Closed"}
+    //                 </h2>
+    //                 <p className="mt-3 text-gray-600">
+    //                     This activity is currently unavailable.
+    //                     Please contact the administrator for assistance.
+    //                 </p>
+    //             </div>
+    //         </div>
+    //     );
+    // }
     // ============ JSX RETURN ============
     return (
         <div className="space-y-6 p-4">

@@ -232,8 +232,8 @@ def synthesize_somya(text: str, language: str = "MR", speaker: str = "F", speed:
     full_input_ids = [START_OF_HUMAN] + text_ids + [END_OF_TEXT] + [END_OF_HUMAN] + [START_OF_AI] + [START_OF_SPEECH]
 
     # 3. Call llama-server completion endpoint to generate audio tokens
-    # Realistic token budget: ~8.5 tokens per character (max 600 tokens for sentence chunks), avoiding runaway token allocations
-    predicted_tokens = min(600, max(140, int(len(clean_text) * 8.5)))
+    # Realistic token budget: max 400 tokens for clean concise sentences
+    predicted_tokens = min(400, max(80, int(len(clean_text) * 7.5)))
 
     t0 = time.perf_counter()
     resp = requests.post(
@@ -241,13 +241,13 @@ def synthesize_somya(text: str, language: str = "MR", speaker: str = "F", speed:
         json={
             "prompt": full_input_ids,
             "n_predict": predicted_tokens,
-            "temperature": 0.65,
-            "top_p": 0.90,
-            "top_k": 80,
+            "temperature": 0.35,
+            "top_p": 0.85,
+            "top_k": 20,
             "repeat_penalty": 1.1,
             "stop": ["<custom_token_2>", "<|end_of_text|>", "<|eot_id|>", "<|end_of_speech|>"]
         },
-        timeout=65
+        timeout=15
     )
 
 

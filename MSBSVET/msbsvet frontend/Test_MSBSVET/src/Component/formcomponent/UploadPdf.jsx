@@ -22,7 +22,8 @@ const UploadPdf = ({
     uniquefilepath = "",
     disabled = false ,
     tooltip = "", 
-    tooltipPosition = "right" 
+    tooltipPosition = "right",
+    showViewLink = true
 }) => {
     const [fileName, setFileName] = useState(file ? (typeof file === 'string' ? file : file.name) : null);
     const [uploadedFileUrl, setUploadedFileUrl] = useState(uniquefilepath || "");
@@ -308,7 +309,7 @@ const UploadPdf = ({
                 </button>
 
                 {/* Only show view button if file is uploaded */}
-                {uploadedFileUrl && linkName && (
+                {showViewLink &&  uploadedFileUrl && linkName && (
                     <button
                         type="button"
                         onClick={openNewWindow}

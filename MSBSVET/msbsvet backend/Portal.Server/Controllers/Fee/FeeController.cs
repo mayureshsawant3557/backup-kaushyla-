@@ -400,6 +400,10 @@ namespace Portal.Server.Controllers.Fee
             }
         }
 
+
+
+
+
         // Private helper methods
         private bool ValidateHashCode(long candidateId, int hashCode)
         {
@@ -913,7 +917,91 @@ namespace Portal.Server.Controllers.Fee
         }
 
 
+        //settlement report
+        //[AllowAnonymous]
+        [HttpGet("GetAllSettlements")]
+        public IActionResult GetAllSettlements(
+    long? from = null,
+    long? to = null,
+    int count = 10,
+    int skip = 0)
+        {
+            if (count < 1 || count > 100 || skip < 0)
+                return BadRequest("Invalid pagination parameters.");
 
+            if (from.HasValue && to.HasValue && from > to)
+                return BadRequest("Invalid date range.");
+
+            try
+            {
+                var result = _feeService.GetAllSettlements(
+                    from, to, count, skip
+                );
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new
+                {
+                    message = "Unable to fetch Razorpay settlements.",
+                    error = ex.Message
+                });
+            }
+        }
+
+
+
+       // [AllowAnonymous]
+        [HttpGet("GetSettlementRecon")]
+        public IActionResult GetSettlementRecon(
+            [FromQuery] int year,
+            [FromQuery] int month,
+            [FromQuery] int? day = null,
+            [FromQuery] int count = 100,
+            [FromQuery] int skip = 0)
+        {
+            // Validate year
+            if (year < 1000 || year > 9999)
+                return BadRequest("Year must be a 4-digit year.");
+
+            // Validate month
+            if (month < 1 || month > 12)
+                return BadRequest("Month must be between 1 and 12.");
+
+            // Validate day
+            if (day.HasValue &&
+                (day.Value < 1 ||
+                 day.Value > DateTime.DaysInMonth(year, month)))
+            {
+                return BadRequest("Invalid day for the selected month.");
+            }
+
+            // Validate pagination
+            if (count < 1 || count > 1000 || skip < 0)
+                return BadRequest("Invalid pagination parameters.");
+
+            try
+            {
+                var result = _feeService.GetSettlementRecon(
+                    year,
+                    month,
+                    day,
+                    count,
+                    skip
+                );
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new
+                {
+                    message = "Unable to fetch Razorpay settlement reconciliation.",
+                    error = ex.Message
+                });
+            }
+        }
 
 
 

@@ -2087,13 +2087,13 @@ namespace Portal.Server.Controllers.Base
 
         [HttpGet]
         [Route("GetCourseSearchForExamTimeTable")]
-        public IActionResult GetCourseSearchForExamTimeTable([FromQuery] string courseCode, [FromQuery] long examinationId)
+        public IActionResult GetCourseSearchForExamTimeTable([FromQuery] long examinationId, [FromQuery] string courseCode="")
         {
             // Basic validation to check if course code and examination id were passed
-            if (string.IsNullOrEmpty(courseCode))
-            {
-                return BadRequest(ApiResponse<object>.ErrorResponse("Course code is required.", 400));
-            }
+            //if (string.IsNullOrEmpty(courseCode))
+            //{
+            //    return BadRequest(ApiResponse<object>.ErrorResponse("Course code is required.", 400));
+            //}
 
             if (examinationId <= 0)
             {
@@ -2245,65 +2245,223 @@ namespace Portal.Server.Controllers.Base
                         500));
             }
         }
-    //    [HttpPost]
-    //    [Route("SaveMasterCourse")]
-    //    public ActionResult<ApiResponse<string>> SaveMasterCourse(
-    //[FromBody] MasterCourseEntity entity)
-    //    {
-    //        if (entity == null)
-    //        {
-    //            return BadRequest(
-    //                ApiResponse<string>.ErrorResponse(
-    //                    "Master course entity cannot be null.",
-    //                    400));
-    //        }
+        //    [HttpPost]
+        //    [Route("SaveMasterCourse")]
+        //    public ActionResult<ApiResponse<string>> SaveMasterCourse(
+        //[FromBody] MasterCourseEntity entity)
+        //    {
+        //        if (entity == null)
+        //        {
+        //            return BadRequest(
+        //                ApiResponse<string>.ErrorResponse(
+        //                    "Master course entity cannot be null.",
+        //                    400));
+        //        }
 
-    //        if (string.IsNullOrWhiteSpace(entity.CourseCode))
-    //        {
-    //            return BadRequest(
-    //                ApiResponse<string>.ErrorResponse(
-    //                    "Course code is required.",
-    //                    400));
-    //        }
+        //        if (string.IsNullOrWhiteSpace(entity.CourseCode))
+        //        {
+        //            return BadRequest(
+        //                ApiResponse<string>.ErrorResponse(
+        //                    "Course code is required.",
+        //                    400));
+        //        }
 
-    //        if (string.IsNullOrWhiteSpace(entity.CourseName))
-    //        {
-    //            return BadRequest(
-    //                ApiResponse<string>.ErrorResponse(
-    //                    "Course name is required.",
-    //                    400));
-    //        }
+        //        if (string.IsNullOrWhiteSpace(entity.CourseName))
+        //        {
+        //            return BadRequest(
+        //                ApiResponse<string>.ErrorResponse(
+        //                    "Course name is required.",
+        //                    400));
+        //        }
 
-    //        try
-    //        {
-    //            var result =
-    //                _base.SaveMasterCourse(entity);
+        //        try
+        //        {
+        //            var result =
+        //                _base.SaveMasterCourse(entity);
 
-    //            if (string.IsNullOrWhiteSpace(result) ||
-    //                result.ToUpper() != "Y")
-    //            {
-    //                return BadRequest(
-    //                    ApiResponse<string>.ErrorResponse(
-    //                        "Failed to save master course.",
-    //                        400));
-    //            }
+        //            if (string.IsNullOrWhiteSpace(result) ||
+        //                result.ToUpper() != "Y")
+        //            {
+        //                return BadRequest(
+        //                    ApiResponse<string>.ErrorResponse(
+        //                        "Failed to save master course.",
+        //                        400));
+        //            }
 
-    //            return Ok(
-    //                ApiResponse<string>.SuccessResponse(
-    //                    result,
-    //                    entity.CourseID > 0
-    //                        ? "Master course updated successfully."
-    //                        : "Master course saved successfully.",
-    //                    200));
-    //        }
-    //        catch (Exception ex)
-    //        {
-    //            return StatusCode(
-    //                StatusCodes.Status500InternalServerError,
-    //                ApiResponse<string>.ErrorResponse(
-    //                    $"Internal server error: {ex.Message}",
-    //                    500));
-    //        }
-    //    }
+        //            return Ok(
+        //                ApiResponse<string>.SuccessResponse(
+        //                    result,
+        //                    entity.CourseID > 0
+        //                        ? "Master course updated successfully."
+        //                        : "Master course saved successfully.",
+        //                    200));
+        //        }
+        //        catch (Exception ex)
+        //        {
+        //            return StatusCode(
+        //                StatusCodes.Status500InternalServerError,
+        //                ApiResponse<string>.ErrorResponse(
+        //                    $"Internal server error: {ex.Message}",
+        //                    500));
+        //        }
+        //    }
+        [HttpGet]
+        [Route("GetCanStaffProfileDetails")]
+        public IActionResult GetCanStaffProfileDetails(string ApplicationID)
+        {
+            try
+            {
+                var result = _base.GetCanStaffProfileDetails(ApplicationID);
+                if (result == null || result.Rows.Count == 0)
+                {
+                    return NotFound(ApiResponse<object>.ErrorResponse("No data found for the given Application ID.", 404));
+                }
+                return Ok(ApiResponse<DataTable>.SuccessResponse(result, "Data retrieved successfully."));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ApiResponse<object>.ErrorResponse($"An error occurred: {ex.Message}", 500));
+            }
+        }
+        //            return Ok(
+        //                ApiResponse<string>.SuccessResponse(
+        //                    result,
+        //                    entity.CourseID > 0
+        //                        ? "Master course updated successfully."
+        //                        : "Master course saved successfully.",
+        //                    200));
+        //        }
+        //        catch (Exception ex)
+        //        {
+        //            return StatusCode(
+        //                StatusCodes.Status500InternalServerError,
+        //                ApiResponse<string>.ErrorResponse(
+        //                    $"Internal server error: {ex.Message}",
+        //                    500));
+        //        }
+        //    }
+
+        [HttpGet("CheckAccessAsync")]
+        public async Task<IActionResult> CheckAccessAsync(
+        long userId,
+        string pageCode)
+        {
+            try
+            {
+                if (userId <= 0 || string.IsNullOrWhiteSpace(pageCode))
+                {
+                    return BadRequest(new
+                    {
+                        success = false,
+                        message = "UserID and PageCode are required."
+                    });
+                }
+
+                var result = await _base.CheckAccessAsync(
+                    userId,
+                    pageCode
+                );
+
+                return Ok(new
+                {
+                    success = true,
+                    data = result
+                });
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(
+                    ex.Message,
+                    "PageAccessController.CheckAccessAsync"
+                );
+
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Unable to check page access."
+                });
+            }
+        }
+        [HttpGet]
+        [Route("GetPublishedExamination")]
+        public IActionResult GetPublishedExamination()
+        {
+            try
+            {
+                var result = _base.GetPublishedExamination();
+
+                if (result == null || result.Rows.Count == 0)
+                {
+                    return NotFound(ApiResponse<object>.ErrorResponse("No examination data found.", 404));
+                }
+
+                return Ok(ApiResponse<object>.SuccessResponse(result, "Examination data retrieved successfully."));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ApiResponse<object>.ErrorResponse($"An error occurred: {ex.Message}", 500));
+            }
+        }
+        [HttpGet]
+        [Route("GetPublishExaminationByInstituteID")]
+        public IActionResult GetPublishExaminationByInstituteID(long InstituteID)
+        {
+            try
+            {
+                var result = _base.GetPublishExaminationByInstituteID(InstituteID);
+                if (result == null || result.Rows.Count == 0)
+                {
+                    return NotFound(ApiResponse<object>.ErrorResponse("No examination data found for the given Institute ID.", 404));
+                }
+                return Ok(ApiResponse<DataTable>.SuccessResponse(result, "Examination data retrieved successfully."));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ApiResponse<object>.ErrorResponse($"An error occurred: {ex.Message}", 500));
+            }
+        }
+
+        [HttpPost]
+        [Route("BatchStatusUpdatetoAssesment")]
+        public IActionResult BatchStatusUpdatetoAssesment(long BatchID,string UserLoginID,string IPAddress)
+        {
+            try
+            {
+                if (BatchID <= 0)
+                {
+                    return BadRequest(ApiResponse<object>.ErrorResponse(
+                        "Invalid Batch ID.", 400));
+                }
+
+                var result = _base.BatchStatusUpdatetoAssesment(
+                    BatchID,
+                    UserLoginID,
+                    IPAddress
+                );
+
+                if (result == "Batch is still active")
+                {
+                    return BadRequest(ApiResponse<object>.ErrorResponse(
+                        result, 400));
+                }
+
+                return Ok(ApiResponse<string>.SuccessResponse(
+                    result,
+                    "Batch status updated successfully."
+                ));
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(
+                    ex.Message,
+                    "BatchStatusUpdatetoAssesment",
+                    BatchID.ToString()
+                );
+
+                return StatusCode(500, ApiResponse<object>.ErrorResponse(
+                    "An error occurred while updating batch status.", 500));
+            }
+        }
+
     }
 }

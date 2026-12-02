@@ -23,7 +23,7 @@ namespace Portal.Business.Interface.Admission
         DataTable GetAllotmentSummary(long CandidateID, string EncryptedCandidateID);
         DataTable GetReportingDetails(long CandidateID, long ApplicationID, string EncryptedApplicationID, short RoundID, string ReportingStatus, string UserLoginID, string Flag);
         string GetAdmissionDetails(long CandidateID);
-        AdmissionSummaryEntity GetAdmissionSummary(long CandidateID, long ApplicationID, long CourseID, long CollegeID, short RoundID, string UserLoginID, string ReportingStatus, string Flag);
+        AdmissionSummaryEntity GetAdmissionSummary(long CandidateID, long ApplicationID, long CourseID, long CollegeID, short RoundID, string UserLoginID, string ReportingStatus, string Flag, string CreatedByIPAddress); 
         string ConfirmAdmission(long CandidateID, long ApplicationID, long CourseID, long CollegeID, short RoundID, string xmldoc, string AdmissionComments, string ReportedBy, string ReportedByIPAddress,
             double CourseFee, double CourseFeePay, DateTime StartCourseDate, short UnitNo, short ShiftID, long BatchID);
 
@@ -73,6 +73,11 @@ namespace Portal.Business.Interface.Admission
         bool UpdateBCLSCourseMapping(AcadmisthanStudentEntity acadmisthanStudent);
         AcadmisthanStudentEntity GetBCLSByCandidateIDCourseMappings(long candidateID);
         //BCLSStudentEntity GetBCLSByCandidateIDCourseMappings(long candidateID);
+
+        string InstituteCreateAdmissionBatches(long CollegeID, string CreatedByIPAddress);
+
+        bool IsLastDateOfAdmissionApprovalOver(int UserTypeID);
+
 
     }
 }

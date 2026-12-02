@@ -88,24 +88,34 @@ class ChatbotCore:
             intent, confidence = self.intent_service.detect_intent(user_message)
             logger.info(f"[ChatbotCore][SID:{session_id}] Lang: {lang} | Intent: {intent} (conf: {confidence:.2f}) | Msg: {user_message[:50]}...")
 
-            # 2. Retrieve Context from ChromaDB and Specialized Registration RAG
-            context_docs = self.rag_service.retrieve_context(
-                user_message,
-                intent=intent,
-                current_page=current_page,
-                page_context=page_context,
-                language=lang
-            )
-
-            # 3. Generate structured response via LLM
-            result = self.chat_service.generate_response(
+            # 2. Fast-path / Cache check before spending ~1s on remote RAG embeddings
+            result = self.chat_service.try_fast_path(
                 user_message=user_message,
                 intent=intent,
-                context_docs=context_docs,
+                lang=lang,
                 session_id=session_id,
                 current_page=current_page,
-                page_context=page_context
+                page_context=page_context,
             )
+
+            # 3. Retrieve RAG context and generate via LLM only on cache/fast-path miss
+            if result is None:
+                context_docs = self.rag_service.retrieve_context(
+                    user_message,
+                    intent=intent,
+                    current_page=current_page,
+                    page_context=page_context,
+                    language=lang
+                )
+
+                result = self.chat_service.generate_response(
+                    user_message=user_message,
+                    intent=intent,
+                    context_docs=context_docs,
+                    session_id=session_id,
+                    current_page=current_page,
+                    page_context=page_context
+                )
 
             # 4. Supplement structured data from domain services when LLM doesn't supply enough
             courses = result.get("courses", [])
@@ -138,10 +148,11 @@ class ChatbotCore:
                     {"label": "▶️ पुढे काय करू?", "query": "Pudhe kay karu?"}
                 ]
 
-            if intent == "COURSE" and not courses:
-                found = self.course_service.search(query=user_message)
-                if found:
-                    courses = [self.course_service.to_schema(c).model_dump() for c in found[:5]]
+            if intent == "COURSE":
+                if not courses:
+                    found = self.course_service.search(query=user_message)
+                    if found:
+                        courses = [self.course_service.to_schema(c).model_dump() for c in found[:5]]
 
                 course_nav = {
                     "label": "सर्व कोर्सेस निर्देशिका (All Courses)" if lang in ("mr", "hi") else "All Courses Directory",
@@ -153,11 +164,12 @@ class ChatbotCore:
                 if not any(a.get("url") == course_nav["url"] for a in actions):
                     actions.append(course_nav)
 
-                quick_replies = [
-                    {"label": "📝 या कोर्ससाठी नोंदणी करा", "query": "मला नोंदणी करायची आहे"},
-                    {"label": "🎓 सर्व उपलब्ध कोर्सेस", "query": "उपलब्ध कोर्सेस दाखवा"},
-                    {"label": "▶️ नोंदणी सुरू ठेवा", "query": "resume registration"}
-                ]
+                if not quick_replies:
+                    quick_replies = [
+                        {"label": "📝 या कोर्ससाठी नोंदणी करा", "query": "मला नोंदणी करायची आहे"},
+                        {"label": "🎓 सर्व उपलब्ध कोर्सेस", "query": "उपलब्ध कोर्सेस दाखवा"},
+                        {"label": "▶️ नोंदणी सुरू ठेवा", "query": "resume registration"}
+                    ]
 
             if intent == "INSTITUTE" and not institutes:
                 found = self.institute_service.search(query=user_message)

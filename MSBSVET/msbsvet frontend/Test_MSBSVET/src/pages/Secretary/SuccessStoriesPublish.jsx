@@ -55,6 +55,21 @@ const emptyFormData = {
   photoFileName: "",
   documentPath: "",
   documentFileName: "",
+  notPublishedReason: "", // maps to NotPublishedReason (varchar 500), shown in edit mode
+  categoriesID: "", // selected in the form, loaded from the record on edit
+};
+
+// Builds a readable message from an API error. ASP.NET model-validation 400s
+// come back as { errors: { Field: ["msg"] } } with no "Message" property.
+const getApiErrorMessage = (error, fallback) => {
+  const data = error?.response?.data;
+  if (data?.errors && typeof data.errors === "object") {
+    const msgs = Object.entries(data.errors).map(
+      ([field, list]) => `${field}: ${[].concat(list).join(", ")}`,
+    );
+    if (msgs.length) return msgs.join("\n");
+  }
+  return data?.Message || data?.title || fallback;
 };
 
 // Local fallback for Selection Year until a real endpoint is provided.
@@ -97,6 +112,7 @@ const SuccessStoriesPublish = () => {
     coursesForm: [],
     passingYears: [],
     selectionYears: [],
+    categories: [],
   });
 
   const [loading, setLoading] = useState({
@@ -107,6 +123,7 @@ const SuccessStoriesPublish = () => {
     coursesForm: false,
     passingYears: false,
     selectionYears: false,
+    categories: false,
     profileLookup: false,
   });
 
@@ -130,11 +147,10 @@ const SuccessStoriesPublish = () => {
   // shape than the other master dropdowns, so it gets its own formatter.
   const formatCourseOptions = (data) => {
     if (!data || !Array.isArray(data)) return [];
+
     return data.map((item) => ({
       value: item.CourseID?.toString(),
-      label: item.CourseCode
-        ? `${item.CourseName} (${item.CourseCode})`
-        : item.CourseName,
+      label: item.CourseName,
     }));
   };
 
@@ -168,6 +184,7 @@ const SuccessStoriesPublish = () => {
     fetchInstitutes();
     fetchAllCourses();
     fetchPassingYears();
+    fetchCategories();
     // Selection Year: no API yet, using local fallback list
     setDropdownOptions((prev) => ({
       ...prev,
@@ -212,7 +229,6 @@ const SuccessStoriesPublish = () => {
     try {
       setLoading((prev) => ({ ...prev, institutes: true }));
       const res = await agent.get(GetMasterInstitute);
-      // console.log("GetMasterInstitute response:", res.data);
       setDropdownOptions((prev) => ({
         ...prev,
         institutes: res.data?.Data || res.data || [],
@@ -231,6 +247,7 @@ const SuccessStoriesPublish = () => {
       const res = await agent.get(
         `${GetMasterCourse}?SectorID=0&CourseTypeID=0&Flag=`,
       );
+
       setDropdownOptions((prev) => ({
         ...prev,
         coursesSearch: res.data?.Data || res.data || [],
@@ -273,6 +290,7 @@ const SuccessStoriesPublish = () => {
       const res = await agent.get(
         `${GetCourseByCollogeID}?CollegeID=${instituteId}`,
       );
+
       // Shape confirmed: { Status, StatusCode, Message, Data: [{ CourseID, CourseName, CourseCode }] }
       const list = res.data?.Data || [];
       setDropdownOptions((prev) => ({ ...prev, coursesForm: list }));
@@ -300,6 +318,38 @@ const SuccessStoriesPublish = () => {
     }
   };
 
+  // Categories for the Category dropdown (add and edit).
+  // Stored already in { value, label } shape, so no extra formatter is needed.
+  const fetchCategories = async () => {
+    try {
+      setLoading((prev) => ({ ...prev, categories: true }));
+      const res = await agent.get("/Base/GetMasterTableList", {
+        params: {
+          TableName: "master_successtory_categories",
+          DataValueField: "ID",
+          DataTextField: "CategoryName",
+          HasSelect: false,
+        },
+      });
+
+      const list = res.data?.Data || [];
+
+      setDropdownOptions((prev) => ({
+        ...prev,
+        categories: list
+          .filter((item) => item.Value && item.Value !== "0")
+          .map((item) => ({
+            value: item.Value.toString(),
+            label: item.Text,
+          })),
+      }));
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+    } finally {
+      setLoading((prev) => ({ ...prev, categories: false }));
+    }
+  };
+
   // ---------- Grid ----------
   const fetchStories = async () => {
     try {
@@ -313,6 +363,8 @@ const SuccessStoriesPublish = () => {
       setHasSearched(true);
       stopLoading();
     }
+
+
   };
 
   const handleSearch = async () => {
@@ -325,6 +377,7 @@ const SuccessStoriesPublish = () => {
           instituteId: filters.instituteId,
           courseId: filters.courseId,
           publishStatus: filters.status,
+          categoriesID: formData.categoriesID || "-1",
         },
       });
       setStories(res.data?.Data || res.data || []);
@@ -398,11 +451,11 @@ const SuccessStoriesPublish = () => {
       });
       const candidateId = candidateRes.data?.Data ?? candidateRes.data;
 
-      if (!candidateId || candidateId <= 0) {
+      if (!candidateId || Number(candidateId) <= 0) {
         Swal.fire({
-          icon: "warning",
-          title: "Invalid Profile No",
-          text: "Enter Valid Candidate Profile No.",
+          icon: "info",
+          title: "No Matching Candidate",
+          text: "We couldn't find a candidate with this Profile ID for the selected institute. Please double-check the Profile ID and Institute, then try again.",
           confirmButtonColor: "#3085d6",
         });
         return;
@@ -412,13 +465,14 @@ const SuccessStoriesPublish = () => {
       const resultRes = await agent.get(
         `${GetSuccessStoryResult}/${candidateId}/${formData.instituteID}`,
       );
+
       const rows = resultRes.data?.Data || resultRes.data || [];
 
-      if (!rows.length) {
+      if (!Array.isArray(rows) || rows.length === 0) {
         Swal.fire({
           icon: "info",
-          title: "No Records Found",
-          text: "No eligible course records found for this candidate at the selected institute.",
+          title: "No Matching Candidate",
+          text: "We couldn't find a candidate with this Profile ID for the selected institute. Please double-check the Profile ID and Institute, then try again.",
           confirmButtonColor: "#3085d6",
         });
         return;
@@ -453,6 +507,7 @@ const SuccessStoriesPublish = () => {
           const master = dropdownOptions.coursesSearch.find(
             (c) => c.Value === id,
           );
+
           return {
             CourseID: parseInt(id),
             CourseName: master?.Text || `Course ID ${id}`,
@@ -489,13 +544,28 @@ const SuccessStoriesPublish = () => {
     } catch (error) {
       console.error("Error looking up candidate:", error);
 
-      // A 404 / known "not found" response from the API is an expected outcome
-      // (wrong Profile ID, or candidate not eligible at this institute) — not a
-      // technical failure. Show it as a gentle notice rather than a hard error.
-      const status = error.response?.status;
+      const status =
+        error.response?.status ??
+        error.response?.data?.StatusCode ??
+        error.status;
+
+      const apiData = error.response?.data;
+
+      const apiMessage =
+        apiData?.Message ||
+        apiData?.message ||
+        "";
+
+      const message = String(apiMessage).toLowerCase();
+
       const isNotFound =
-        status === 404 ||
-        error.response?.data?.Message?.toLowerCase().includes("not found");
+        Number(status) === 404 ||
+        Number(status) === 204 ||
+        apiData?.Status === "NotFound" ||
+        message.includes("not found") ||
+        message.includes("no candidate") ||
+        message.includes("does not exist") ||
+        message.includes("invalid profile");
 
       if (isNotFound) {
         Swal.fire({
@@ -509,7 +579,7 @@ const SuccessStoriesPublish = () => {
           icon: "error",
           title: "Something Went Wrong",
           text:
-            error.response?.data?.Message ||
+            apiMessage ||
             "We ran into a problem fetching candidate details. Please try again in a moment.",
           confirmButtonColor: "#d33",
         });
@@ -551,6 +621,8 @@ const SuccessStoriesPublish = () => {
       id: prev.id,
       instituteID: prev.instituteID, // keep institute selection across the toggle
       isProfile: value,
+      notPublishedReason: prev.notPublishedReason, // keep across the toggle (edit mode)
+      categoriesID: prev.categoriesID, // keep across the toggle
     }));
     setProfileLookupRows([]);
     setErrors({});
@@ -582,7 +654,7 @@ const SuccessStoriesPublish = () => {
     setErrors((prev) => ({ ...prev, documentPath: "" }));
   };
 
-  const validateForm = () => {
+  const validateForm = (isPublished) => {
     const newErrors = {};
 
     if (!formData.isProfile) {
@@ -610,6 +682,17 @@ const SuccessStoriesPublish = () => {
       newErrors.presentOrganization = "Present Organization is required.";
     if (!formData.photoPath) newErrors.photoPath = "Please upload a Photo.";
 
+    if (
+      !formData.categoriesID ||
+      formData.categoriesID === "-1" ||
+      formData.categoriesID === "0"
+    )
+      newErrors.categoriesID = "Please select a Category.";
+
+    // Reason is required only when editing a story and saving it WITHOUT publishing
+    if (editingId && !isPublished && !formData.notPublishedReason?.trim())
+      newErrors.notPublishedReason = "Not Published Reason is required.";
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -622,7 +705,7 @@ const SuccessStoriesPublish = () => {
       (i) => i.Value === formData.instituteID,
     );
     const selectedPassingYear = dropdownOptions.passingYears.find(
-      (y) => (y.YearId || y.Value) === formData.passingYearID,
+      (y) => (y.YearId ?? y.Value)?.toString() === formData.passingYearID,
     );
     const selectedSelectionYear = dropdownOptions.selectionYears.find(
       (y) => y.Value === formData.selectionYearID,
@@ -650,26 +733,27 @@ const SuccessStoriesPublish = () => {
       userLoginID: userLoginID || "",
       ipAddress: ipAddress,
       courseName: selectedCourse?.CourseName || "",
-      courseCode: selectedCourse?.CourseCode || "",
+
       instituteCode: "",
       instituteName: selectedInstitute?.Text || "",
       passingYear: selectedPassingYear?.YearDisplayName || "",
       publishedStatus: isPublished ? "Published" : "Not Published",
-      courseNameCode: selectedCourse
-        ? selectedCourse.CourseCode
-          ? `${selectedCourse.CourseName} (${selectedCourse.CourseCode})`
-          : selectedCourse.CourseName
-        : "",
+      courseNameCode: selectedCourse?.CourseName || "",
       instituteNameCode: selectedInstitute?.Text || "",
       isProfileId: formData.isProfile,
       selectionYear: selectedSelectionYear?.Text || "",
       documentPath: formData.documentPath || "",
       isProfile: formData.isProfile,
+      // Backend model needs this as a non-null string. Only meaningful when not published.
+      notPublishedReason: isPublished
+        ? ""
+        : formData.notPublishedReason?.trim() || "",
+      categoriesID: parseInt(formData.categoriesID) || 0,
     };
   };
 
   const saveStory = async (isPublished) => {
-    if (!validateForm()) {
+    if (!validateForm(isPublished)) {
       Swal.fire({
         icon: "error",
         title: "Validation Error",
@@ -689,7 +773,12 @@ const SuccessStoriesPublish = () => {
         },
       });
 
-      if (res.data?.Status === "Success" || res.data === "Y") {
+      // The controller always wraps the result as { Status: "Success", Data: result },
+      // so the real outcome is in Data: "Y" = saved, "X" = duplicate,
+      // anything else = failure message from the worker.
+      const result = String(res.data?.Data ?? res.data ?? "").trim();
+
+      if (result.toUpperCase() === "Y") {
         await Swal.fire({
           icon: "success",
           title: "Success",
@@ -701,11 +790,18 @@ const SuccessStoriesPublish = () => {
         setShowForm(false);
         resetForm();
         fetchStories();
+      } else if (result.toUpperCase() === "X") {
+        Swal.fire({
+          icon: "warning",
+          title: "Already Exists",
+          text: "This candidate has already been added to Success Stories.",
+          confirmButtonColor: "#3085d6",
+        });
       } else {
         Swal.fire({
           icon: "error",
           title: "Error",
-          text: res.data?.Message || "Error saving record.",
+          text: result || res.data?.Message || "Error saving record.",
           confirmButtonColor: "#d33",
         });
       }
@@ -713,7 +809,7 @@ const SuccessStoriesPublish = () => {
       Swal.fire({
         icon: "error",
         title: "Error",
-        text: error.response?.data?.Message || "Error saving record.",
+        text: getApiErrorMessage(error, "Error saving record."),
         confirmButtonColor: "#d33",
       });
     } finally {
@@ -738,6 +834,20 @@ const SuccessStoriesPublish = () => {
       startLoading();
       const res = await agent.get(`${GetSuccessStoryById}/${row.ID || row.id}`);
       const entity = res.data?.Data || res.data;
+
+      const rawCategory =
+        entity?.CategoriesID ??
+        entity?.CategoryID ??
+        entity?.categoriesID ??
+        entity?.categoryID ??
+        row?.CategoriesID ??
+        row?.CategoryID;
+
+      // 0 / null means "no category saved" -> keep the dropdown on "Select"
+      const categoryValue =
+        rawCategory != null && Number(rawCategory) > 0
+          ? rawCategory.toString()
+          : "";
 
       if (entity) {
         setFormData({
@@ -764,17 +874,21 @@ const SuccessStoriesPublish = () => {
           photoFileName: "",
           documentPath: entity.DocumentPath || "",
           documentFileName: "",
+          notPublishedReason: entity.NotPublishedReason || "",
+          categoriesID: categoryValue,
         });
+        setErrors({});
+        setProfileLookupRows([]);
         setEditingId(entity.ID || entity.id);
         fetchCoursesByInstitute(entity.InstituteID?.toString());
         setShowForm(true);
 
         setTimeout(() => {
-    formRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-    });
-}, 100);
+          formRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        }, 100);
       }
     } catch (error) {
       console.error("Error loading record:", error);
@@ -850,7 +964,6 @@ const SuccessStoriesPublish = () => {
           <FiPlus size={16} />
         </button>
       ),
-    
       className: "text-center",
       sortable: false,
       width: "90px",
@@ -858,7 +971,6 @@ const SuccessStoriesPublish = () => {
     {
       key: "PhotoPath",
       header: "Photo",
-   
       className: "text-center",
       width: "90px",
       sortable: false,
@@ -866,7 +978,6 @@ const SuccessStoriesPublish = () => {
     {
       key: "CandidateFullName",
       header: "Name",
-   
       className: "text-center",
       width: "150px",
       searchable: true,
@@ -875,16 +986,20 @@ const SuccessStoriesPublish = () => {
     {
       key: "CourseNameCode",
       header: "Course",
-   
       className: "text-center",
       width: "180px",
       searchable: true,
       sortable: false,
     },
     {
+      key: "CategoryName",
+      header: "Category",
+      width: "180px",
+      className: "text-center",
+    },
+    {
       key: "InstituteNameCode",
       header: "Institute",
-     
       className: "text-center",
       width: "200px",
       searchable: true,
@@ -893,7 +1008,6 @@ const SuccessStoriesPublish = () => {
     {
       key: "PassingYear",
       header: "Passing Year",
-      
       className: "text-center",
       width: "110px",
       sortable: false,
@@ -901,7 +1015,6 @@ const SuccessStoriesPublish = () => {
     {
       key: "PresentDesignation",
       header: "Present Designation",
-   
       className: "text-center",
       width: "150px",
       sortable: false,
@@ -909,7 +1022,6 @@ const SuccessStoriesPublish = () => {
     {
       key: "SelectionYearID",
       header: "Selection Year",
-     
       className: "text-center",
       width: "110px",
       sortable: false,
@@ -917,15 +1029,32 @@ const SuccessStoriesPublish = () => {
     {
       key: "PublishedStatus",
       header: "Status",
-      
       className: "text-center",
       width: "110px",
+      sortable: false,
+    },
+    {
+      key: "NotPublishedReason",
+      header: "Remark",
+      className: "text-center",
+      width: "200px",
+      searchable: true,
       sortable: false,
     },
   ];
 
   const renderCell = (row, column) => {
     if (column.key === "actions") {
+
+      const isPublished =
+        row.PublishedStatus?.toLowerCase() === "published" ||
+        row.IsPublished === true ||
+        row.IsPublished === 1;
+
+      if (isPublished) {
+        return null;
+      }
+
       return (
         <div className="flex justify-center gap-3">
           <button
@@ -935,6 +1064,7 @@ const SuccessStoriesPublish = () => {
           >
             <FiEdit size={18} />
           </button>
+
           <button
             onClick={() => handleDelete(row.ID || row.id)}
             className="text-red-600 hover:text-red-800 transition"
@@ -956,8 +1086,29 @@ const SuccessStoriesPublish = () => {
       );
     }
 
+    if (column.key === "NotPublishedReason") {
+      return row.NotPublishedReason || "-";
+    }
+    if (column.key === "CategoryName") {
+      const cat = dropdownOptions.categories.find(
+        (c) => c.value === row.CategoriesID?.toString(),
+      );
+      return cat?.label || row.CategoryName || "-";
+    }
+
     return row[column.key] ?? "";
   };
+
+  const storiesForTable = React.useMemo(
+    () =>
+      stories.map((row) => {
+        const cat = dropdownOptions.categories.find(
+          (c) => c.value === row.CategoriesID?.toString(),
+        );
+        return { ...row, CategoryName: cat?.label || row.CategoryName || "" };
+      }),
+    [stories, dropdownOptions.categories],
+  );
 
   return (
     <div className="container mx-auto p-6 max-w-full bg-gray-50 min-h-screen">
@@ -1023,6 +1174,16 @@ const SuccessStoriesPublish = () => {
                 value={filters.status}
                 onChange={(value) => handleFilterChange("status", value)}
               />
+              <DropdownComponent
+                label="Category"
+                name="categoriesID"
+                options={dropdownOptions.categories}
+                value={formData.categoriesID}
+                onChange={(value) => handleChange("categoriesID", value)}
+                error={errors.categoriesID}
+
+                loading={loading.categories}
+              />
             </div>
 
             <div className="flex justify-center gap-4 mt-6">
@@ -1056,17 +1217,21 @@ const SuccessStoriesPublish = () => {
           {/* Grid */}
           {stories.length > 0 && (
             <fieldset className="border border-gray-300 rounded p-4 bg-gray-50">
-                          <legend className={`rounded border border-gray-300 ${color} px-4 py-1 text-xl font-bold text-white`}>
+              <legend
+                className={`rounded border border-gray-300 ${color} px-4 py-1 text-xl font-bold text-white`}
+              >
                 Success Stories List
               </legend>
               <div className="mt-3">
                 <FilteredTableComponent
-                  data={stories}
+                  data={storiesForTable}
                   columns={columns}
                   filterColumns={[
                     "CandidateFullName",
                     "CourseNameCode",
                     "InstituteNameCode",
+                    "NotPublishedReason",
+                    "PublishedStatus"
                   ]}
                   title=""
                   exportFileName="Success_Stories"
@@ -1110,11 +1275,11 @@ const SuccessStoriesPublish = () => {
           )}
 
           {/* Add / Edit Form */}
-        {showForm && (
-    <fieldset
-        ref={formRef}
-        className="border border-gray-300 rounded-lg p-6 bg-white shadow-lg"
-    >
+          {showForm && (
+            <fieldset
+              ref={formRef}
+              className="border border-gray-300 rounded-lg p-6 bg-white shadow-lg"
+            >
               <legend
                 className={`flex items-center gap-2 rounded-md border border-gray-300 ${color} px-4 py-2 text-sm font-bold text-white shadow-md`}
               >
@@ -1252,6 +1417,7 @@ const SuccessStoriesPublish = () => {
                     loading={loading.coursesForm}
                   />
 
+                  {/* Passing Year — auto-filled from candidate lookup when unambiguous, still editable */}
                   <DropdownComponent
                     label="Passing Year"
                     name="passingYearID"
@@ -1264,7 +1430,6 @@ const SuccessStoriesPublish = () => {
                     error={errors.passingYearID}
                     required={true}
                     loading={loading.passingYears}
-                    // Auto-filled from candidate lookup when unambiguous — still editable
                   />
 
                   <DropdownComponent
@@ -1309,6 +1474,18 @@ const SuccessStoriesPublish = () => {
                     maxLength={10}
                   />
 
+                  {/* Category — editable, required */}
+                  <DropdownComponent
+                    label="Category"
+                    name="categoriesID"
+                    options={dropdownOptions.categories}
+                    value={formData.categoriesID}
+                    onChange={(value) => handleChange("categoriesID", value)}
+                    error={errors.categoriesID}
+                    required={true}
+                    loading={loading.categories}
+                  />
+
                   {/* Uploads */}
                   <div>
                     <UploadPdf
@@ -1351,6 +1528,26 @@ const SuccessStoriesPublish = () => {
                       id="documentUpload"
                     />
                   </div>
+
+                  {/* Not Published Reason — visible only while editing (after handleEdit) */}
+                  {editingId && (
+                    <div className="md:col-span-3">
+                      <FormComponent
+                        label="Not Published Reason"
+                        value={formData.notPublishedReason}
+                        onChange={(value) =>
+                          handleChange("notPublishedReason", value)
+                        }
+                        error={errors.notPublishedReason}
+                        required={false}
+                        maxLength={500}
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        Required when using “Save and Reject” (not publishing).
+                        Ignored when you “Save and Publish”.
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1359,15 +1556,15 @@ const SuccessStoriesPublish = () => {
                 <button
                   type="button"
                   onClick={() => saveStory(false)}
-                  className="bg-[#28a745] hover:bg-[#218838] text-white px-6 py-2 rounded font-semibold text-sm transition-colors"
+                  className="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded font-semibold text-sm transition-colors"
                   disabled={isLoading}
                 >
-                  {isLoading ? "Saving..." : "Save and Close"}
+                  {isLoading ? "Saving..." : "Save and Reject"}
                 </button>
                 <button
                   type="button"
                   onClick={() => saveStory(true)}
-                  className="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded font-semibold text-sm transition-colors"
+                  className="bg-[#28a745] hover:bg-[#218838] text-white px-6 py-2 rounded font-semibold text-sm transition-colors"
                   disabled={isLoading}
                 >
                   {isLoading ? "Publishing..." : "Save and Publish"}

@@ -387,15 +387,15 @@ const InspectionReport = () => {
     };
 
     const openInspectionPopup = () =>
-        openPopup(`/React/InspectionApplication?P1=${instituteID}&P2=${userLoginID}`, "InspectionApplication");
+        openPopup(`/InspectionApplication?P1=${instituteID}&P2=${userLoginID}`, "InspectionApplication");
     const openLoIPopup = () =>
-        openPopup(`/React/LOIApplicationPrintForm?P1=${instituteID}&P2=${userLoginID}`, "LOIApplication", 1000, 700);
+        openPopup(`/LOIApplicationPrintForm?P1=${instituteID}&P2=${userLoginID}`, "LOIApplication", 1000, 700);
     const openLoIPdf = () =>
-        openPopup(`/React/PrintLOI?P1=${instituteID}&P2=${userLoginID}`, "LetterOfIntent", 1000, 700);
+        openPopup(`/PrintLOI?P1=${instituteID}&P2=${userLoginID}`, "LetterOfIntent", 1000, 700);
     const openInspectionReportPopup = () =>
-        openPopup(`/React/InspectionReportForm?P1=${instituteID}&P2=${userLoginID}`, "InspectionReportForm");
+        openPopup(`/InspectionReportForm?P1=${instituteID}&P2=${userLoginID}`, "InspectionReportForm");
     const openVerificationReportPopup = () =>
-        openPopup(`/React/VerificationReport?P1=${instituteID}&P2=${userLoginID}&P3=3`, "VerificationReport");
+        openPopup(`/VerificationReport?P1=${instituteID}&P2=${userLoginID}&P3=3`, "VerificationReport");
 
     // ── Withdrawal flow ───────────────────────────────────────────────────────
     const executeWithdrawal = async () => {

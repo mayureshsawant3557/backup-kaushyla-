@@ -31,6 +31,7 @@ using Portal.Business.Interface.Report;
 using Portal.Business.Interface.RO;
 using Portal.Business.Interface.SchoolStep;
 using Portal.Business.Interface.Staff;
+using Portal.Business.Interface.UnauthorizedInstitute;
 using Portal.Business.Worker;
 using Portal.Business.Worker.Abstractions.Authentication;
 using Portal.Business.Worker.Account;
@@ -55,6 +56,7 @@ using Portal.Business.Worker.Registration;
 using Portal.Business.Worker.Report;
 using Portal.Business.Worker.RO;
 using Portal.Business.Worker.Staff;
+using Portal.Business.Worker.UnauthorizedInstitute;
 using Portal.Business.Worker.Utility;
 using Portal.Data;
 using Portal.Data.Pool.Certificate;
@@ -264,6 +266,7 @@ public static class DependencyInjection
 
         //STT Exam
         services.AddScoped<ISTTExam, STTExamWorker>();
+        services.AddScoped<ISTTCourseApproval, STTCourseApprovalWorker>();
 
         //STT Batch Result Report
         services.AddScoped<ISTTBatchResultReport, STTBatchResultReportWorker>();
@@ -271,6 +274,7 @@ public static class DependencyInjection
         services.AddScoped<ISecurityService, SecurityService>();
         services.AddScoped<IMaster , MasterWorker>();
         services.AddScoped<IDVET, DVETWorker>();
+        services.AddScoped<IUnauthorizedInstitute, UnauthorizedInstituteWorker>();
 
         services.AddHttpClient<AadhaarVerificationService>(client =>          // ✅ Force Action resolution
             {

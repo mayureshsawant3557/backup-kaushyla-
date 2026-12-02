@@ -15,7 +15,7 @@ namespace Portal.Server.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [EnableCors("AllowAll")]
+    //[EnableCors("AllowAll")]
     public class FileUploadController : ControllerBase
     {
         private readonly IConfiguration _configuration;

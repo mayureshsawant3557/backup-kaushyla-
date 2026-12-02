@@ -1633,7 +1633,7 @@ const PromotersDetails = () => {
         const left = (window.screen.width - popupWidth) / 2;
         const top = (window.screen.height - popupHeight) / 2;
         window.open(
-            `${window.location.origin}/React/StaffPrintApplicationForm?staffID=${staffId}&userLoginID=${displayId}&pageCode=STAFF_PRINT`,
+            `${window.location.origin}/StaffPrintApplicationForm?staffID=${staffId}&userLoginID=${displayId}&pageCode=STAFF_PRINT`,
             "StaffPrintApplicationForm",
             `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
         );
@@ -1843,9 +1843,9 @@ const PromotersDetails = () => {
 
             if (id) {
                 const hash = getHashCode(id.toString());
-                window.location.href = `/React/InstituteDash?P1=${id}&P2=${hash}`;
+                window.location.href = `/InstituteDash?P1=${id}&P2=${hash}`;
             } else {
-                window.location.href = '/React/InstituteDash';
+                window.location.href = '/InstituteDash';
             }
         }
     };

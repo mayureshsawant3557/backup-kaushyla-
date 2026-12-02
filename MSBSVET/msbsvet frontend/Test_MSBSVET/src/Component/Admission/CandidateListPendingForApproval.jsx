@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import ReactDOM from "react-dom/client";
 import agent from '../../lib/api/agent';
 import { useContext } from "react";
 import { ThemeContext } from "../Context/ThemeContext";
@@ -15,13 +16,14 @@ import { AdmissionAPI } from "../../Endpoints_All/Admission/admission"
 import { GetAdmissionYear, GetInstituteIDByInstituteCode } from '../../Endpoints_All/Institute/institute';
 import { GetCourseByCollogeID } from '../../Endpoints_All/Base/masterData';
 import { GetCollegeById } from '../../Endpoints_All/Administration/admin';
+import PrintApplicationForm from '../PrintApplicationForm/PrintApplicationForm';
 const CandidateListPendingForApproval = () => {
     const [searchParams] = useSearchParams();
 
     // State variables
     const [loading, setLoading] = useState(false);
     const [admissionYear, setAdmissionYear] = useState('');
-    const [course, setCourse] = useState('1');
+    const [course, setCourse] = useState('');
     const { color } = useContext(ThemeContext);
 
     const { userInfo } = useAuth();
@@ -86,13 +88,9 @@ const CandidateListPendingForApproval = () => {
 
             setAdmissionYears(years);
 
-            if (years.length > 0) {
-                const yearId = years[0].YearId.toString();
-
-                setAdmissionYear(yearId);
-
-                await loadCourses(instituteID, yearId);
-            }
+            setAdmissionYear('');
+            setCourse('');
+            setCourses([{ CourseID: '0', CourseName: 'ALL' }]);
 
         } catch (error) {
             // await agent.post(`${API_BASE_URL}/LogException`, {
@@ -126,7 +124,7 @@ const CandidateListPendingForApproval = () => {
                     : [];
 
         setCourses([
-            { CourseID: "1", CourseName: "ALL" },
+            { CourseID: "0", CourseName: "ALL" },
             ...rawCourses
         ]);
     };
@@ -166,7 +164,7 @@ const CandidateListPendingForApproval = () => {
         try {
             setLoading(true);
 
-            if (!admissionYear) return;
+            // if (!admissionYear) return;
 
             // Step 1: Get Institute ID by Institute Code
             const instituteIDResponse = await agent.get(
@@ -182,23 +180,31 @@ const CandidateListPendingForApproval = () => {
             const instituteID =
                 instituteIDResponse.data?.Data ??
                 instituteIDResponse.data;
+
+
             const pendingCandidatesResponse = await agent.get(
                 "/api/Admission/pending-candidates-devto",
                 {
                     params: {
-                        courseID: Number(course),
+                        courseID: course ? Number(course) : 0,
                         collegeID: Number(instituteID),
-                        admissionYearID: Number(admissionYear)
+                        admissionYearID: admissionYear
+                            ? Number(admissionYear)
+                            : 0
                     }
                 }
             );
+            const responseData = pendingCandidatesResponse.data;
 
-
-
-            const candidatesData =
-                pendingCandidatesResponse.data?.Data ||
-                pendingCandidatesResponse.data ||
-                [];
+            const candidatesData = Array.isArray(responseData)
+                ? responseData
+                : Array.isArray(responseData?.Data)
+                    ? responseData.Data
+                    : Array.isArray(responseData?.data)
+                        ? responseData.data
+                        : Array.isArray(responseData?.Table)
+                            ? responseData.Table
+                            : [];
 
             const transformedData = candidatesData.map((item, index) => ({
                 id: item.CandidateID || index,
@@ -375,21 +381,31 @@ const CandidateListPendingForApproval = () => {
 
     // Handle admission year change
     const handleAdmissionYearChange = async (selectedYear) => {
-        setAdmissionYear(selectedYear);
-        setCourse("1");
+        const yearId = selectedYear ? String(selectedYear) : "";
 
-        const instituteIDResponse = await agent.get(
-            GetInstituteIDByInstituteCode,
-            {
-                params: {
-                    InstituteCode: user.UserLoginID
+        setAdmissionYear(yearId);
+        setCourse("");
+        setCourses([{ CourseID: "0", CourseName: "ALL" }]);
+
+        if (!yearId) return;
+
+        try {
+            const instituteIDResponse = await agent.get(
+                GetInstituteIDByInstituteCode,
+                {
+                    params: {
+                        InstituteCode: user.UserLoginID,
+                    },
                 }
-            }
-        );
+            );
 
-        const instituteID = instituteIDResponse.data.Data;
+            const instituteID = instituteIDResponse.data?.Data;
 
-        await loadCourses(instituteID, selectedYear);
+            await loadCourses(instituteID, yearId);
+        } catch (error) {
+            console.error("Failed to load courses:", error);
+            Swal.fire("Error", "Failed to load courses", "error");
+        }
     };
 
     const handleReset = async () => {
@@ -399,38 +415,13 @@ const CandidateListPendingForApproval = () => {
         setSelectAll(false);
         setShowSubmitButton(false);
         setShowExportButton(false);
-        setCourse("1");
 
-        try {
-            const instituteIDResponse = await agent.get(
-                GetInstituteIDByInstituteCode,
-                {
-                    params: {
-                        InstituteCode: user.UserLoginID
-                    }
-                }
-            );
+        // Clear both filters
+        setAdmissionYear('');
+        setCourse('');
 
-            const instituteID = instituteIDResponse.data.Data;
-
-            const response = await agent.get(GetAdmissionYear);
-
-            const years =
-                response.data?.Data ||
-                response.data?.Table ||
-                response.data ||
-                [];
-
-            setAdmissionYears(years);
-
-            if (years.length > 0) {
-                const yearId = years[0].YearId.toString();
-                setAdmissionYear(yearId);
-                await loadCourses(instituteID, yearId);
-            }
-        } catch (error) {
-            Swal.fire("Error", "Failed to reset filters", "error");
-        }
+        // Reset course dropdown
+        setCourses([{ CourseID: '0', CourseName: 'ALL' }]);
     };
 
     // Handle individual candidate selection
@@ -458,20 +449,105 @@ const CandidateListPendingForApproval = () => {
     };
 
     const handleSearch = async () => {
-        if (!admissionYear) {
+        await getCandidateListPendingForApprovalForDVETO();
+    };
+
+
+    const handlePrintApplication = (item) => {
+        const candidateID = item?.CandidateID;
+        const userLoginID = user?.UserLoginID;
+        const applicationIdDisplay = item?.ApplicationIDDisplay;
+
+        if (!candidateID) {
+            Swal.fire("Error", "Candidate ID not found", "error");
+            return;
+        }
+
+        const popupWidth = 1200;
+        const popupHeight = 800;
+        const left = window.screenX + (window.outerWidth - popupWidth) / 2;
+        const top = window.screenY + (window.outerHeight - popupHeight) / 2;
+
+        const printWindow = window.open(
+            "",
+            "PrintApplicationForm",
+            `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
+        );
+
+        if (!printWindow) {
             Swal.fire(
-                "Validation Error",
-                "Please select Admission Session",
-                "warning"
+                "Error",
+                "Please allow pop-ups for this website",
+                "error"
             );
             return;
         }
 
-        await getCandidateListPendingForApprovalForDVETO();
+        // Reuse the existing page styles in the popup.
+        const styles = Array.from(
+            document.querySelectorAll('link[rel="stylesheet"], style')
+        )
+            .map((element) => element.outerHTML)
+            .join("\n");
 
+        printWindow.document.open();
+        printWindow.document.write(`
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <title>${applicationIdDisplay || "Application Form"}</title>
+            ${styles}
+            <style>
+                body {
+                    margin: 0;
+                    padding: 0;
+                    background: white;
+                    font-family: Arial, sans-serif;
+                }
+
+                #root {
+                    width: 100%;
+                }
+
+                @media print {
+                    body {
+                        margin: 0;
+                        padding: 0;
+                    }
+                }
+            </style>
+        </head>
+        <body>
+            <div id="root">Loading application form...</div>
+        </body>
+        </html>
+    `);
+        printWindow.document.close();
+
+        const container = printWindow.document.getElementById("root");
+        const root = ReactDOM.createRoot(container);
+
+        const handleReadyToPrint = () => {
+            setTimeout(() => {
+                if (!printWindow.closed) {
+                    printWindow.focus();
+                    printWindow.print();
+                }
+            }, 300);
+        };
+
+        root.render(
+            <PrintApplicationForm
+                candidateID={candidateID}
+                userLoginID={userLoginID}
+                pageCode="CANDIDATE_PRINT"
+                onReadyToPrint={handleReadyToPrint}
+                applicationIdDisplay={applicationIdDisplay}
+            />
+        );
     };
-
-
 
 
     // Initialize component
@@ -512,14 +588,14 @@ const CandidateListPendingForApproval = () => {
 
         if (column.key === "ApplicationIDDisplay") {
             return (
-                <a
-                    href={`../Candidate/PrintApplicationForm.aspx?P1=${item.CandidateID}&P2=${item.CandidateID}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-600 underline"
+                <button
+                    type="button"
+                    onClick={() => handlePrintApplication(item)}
+                    className="text-blue-600 underline hover:text-blue-800"
+                    title="View Application Form"
                 >
                     {item.ApplicationIDDisplay}
-                </a>
+                </button>
             );
         }
 
@@ -568,143 +644,145 @@ const CandidateListPendingForApproval = () => {
     ];
 
     return (
-      <div className="min-h-screen bg-gray-50 py-6">
-        <div className="w-full px-4 sm:px-6 lg:px-8">
-          <div className="bg-white shadow-lg rounded-lg overflow-visible">
-            {/* Header */}
-            <fieldset className="mb-4 p-0 bg-transparent border-0">
-              <legend
-                className={`flex items-center text-base font-semibold text-white border-2 border-gray-300 px-3 py-1.5 rounded-md ml-4 ${color}`}
-              >
-                <FileText className="w-4 h-4 mr-2" />
-                DVETO Approval Status
-              </legend>
-            </fieldset>
+        <div className="min-h-screen bg-gray-50 py-6">
+            <div className="w-full px-4 sm:px-6 lg:px-8">
+                <div className="bg-white shadow-lg rounded-lg overflow-visible">
+                    {/* Header */}
+                    <fieldset className="mb-4 p-0 bg-transparent border-0">
+                        <legend
+                            className={`flex items-center text-base font-semibold text-white border-2 border-gray-300 px-3 py-1.5 rounded-md ml-4 ${color}`}
+                        >
+                            <FileText className="w-4 h-4 mr-2" />
+                            DVETO Approval Status
+                        </legend>
+                    </fieldset>
 
-            <div className="p-6">
-              {/* Filter Section */}
-              <div className="mb-6 bg-gray-50 p-4 rounded-lg">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <DropdownComponent
-                      label="Admission Session"
-                      value={admissionYear}
-                      onChange={handleAdmissionYearChange}
-                      options={admissionYears.map((year) => ({
-                        value: year.YearId,
-                        label: year.YearDisplayName,
-                      }))}
-                      placeholder="Select Admission Session"
-                    />
-                  </div>
-                  <div>
-                    <DropdownComponent
-                      label="Course Name"
-                      value={course}
-                      onChange={handleCourseChange}
-                      options={courses.map((item) => ({
-                        value: item.CourseID,
-                        label: item.CourseName,
-                      }))}
-                      placeholder="Select Course"
-                    />
-                  </div>
+                    <div className="p-6">
+                        {/* Filter Section */}
+                        <div className="mb-6 bg-gray-50 p-4 rounded-lg">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <DropdownComponent
+                                        label="Admission Session"
+                                        value={admissionYear}
+                                        onChange={(value) => {
+                                            handleAdmissionYearChange(value);
+                                        }}
+                                        options={admissionYears.map((year) => ({
+                                            value: String(year.YearId),
+                                            label: year.YearDisplayName,
+                                        }))}
+                                        placeholder="Select Admission Session"
+                                    />
+                                </div>
+                                <div>
+                                    <DropdownComponent
+                                        label="Course Name"
+                                        value={course}
+                                        onChange={handleCourseChange}
+                                        options={courses.map((item) => ({
+                                            value: item.CourseID,
+                                            label: item.CourseName,
+                                        }))}
+                                        placeholder="Select Course"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                        <div className="flex justify-center mt-4 gap-3">
+                            <button
+                                onClick={handleSearch}
+                                disabled={loading}
+                                className="px-8 py-2.5 bg-green-600 text-white rounded-md hover:bg-green-700 "
+                            >
+                                {loading ? "Searching..." : "Search"}
+                            </button>
+
+                            <button
+                                onClick={handleReset}
+                                disabled={loading}
+                                className="px-6 py-2 bg-red-500 text-white rounded-md hover:bg-gray-600"
+                            >
+                                Reset
+                            </button>
+                        </div>
+                        {!showResults && !loading && (
+                            <div className="mt-6 text-center py-12 bg-white rounded-lg border border-gray-200">
+                                <FileText className="mx-auto h-12 w-12 text-gray-400 mb-4" />
+                                <p className="text-gray-500 text-lg">
+                                    Click Search to view candidates pending for DVETO approval
+                                </p>
+                                <p className="text-gray-400 text-sm mt-2">
+                                    Select Admission Session and Course, then click Search
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Candidate List Table */}
+                        {showResults && candidateData.length > 0 && (
+                            <fieldset className="rounded-md border border-gray-300 p-4 bg-white">
+                                <legend
+                                    className={`flex items-center text-base font-semibold text-white border-2 border-gray-300 px-3 py-1.5 rounded-md ml-4 ${color}`}
+                                >
+                                    <FileText className="w-4 h-4 mr-2" />
+                                    Candidate List Pending For DVETO Approval (
+                                    {candidateData.length})
+                                </legend>
+
+                                <div
+                                    className="mt-3 w-full"
+                                    style={{
+                                        minWidth: "100%",
+                                    }}
+                                >
+                                    <FilteredTableComponent
+                                        data={candidateData}
+                                        columns={tableColumns}
+                                        renderCell={renderCell}
+                                        showCheckbox={true}
+                                        isRowSelectable={isRowSelectable}
+                                        onSelectionChange={handleSelectionChange}
+                                        sortable={true}
+                                        searchable={true}
+                                        exportable={true}
+                                        showExcel={true}
+                                        showPDF={false}
+                                        maxHeight="600px"
+                                    />
+                                </div>
+                            </fieldset>
+                        )}
+
+                        {/* Action Buttons */}
+                        {showSubmitButton && (
+                            <div className="text-center pt-4 pb-4 space-x-4">
+                                <button
+                                    onClick={handleSubmit}
+                                    disabled={loading || selectedCandidates.length === 0}
+                                    className="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-50"
+                                >
+                                    {loading ? "Processing..." : "Send to DVETO"}
+                                </button>
+                                <button
+                                    onClick={handleRecall}
+                                    disabled={loading || selectedCandidates.length === 0}
+                                    className="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-50"
+                                >
+                                    {loading ? "Processing..." : "Recall from DVETO"}
+                                </button>
+                            </div>
+                        )}
+
+                        {/* Loading State */}
+                        {loading && (
+                            <div className="text-center py-8">
+                                <p className="text-gray-500">Loading...</p>
+                            </div>
+                        )}
+                    </div>
                 </div>
-              </div>
-              <div className="flex justify-center mt-4 gap-3">
-                <button
-                  onClick={handleSearch}
-                  disabled={loading}
-                  className="px-8 py-2.5 bg-green-600 text-white rounded-md hover:bg-green-700 "
-                >
-                  {loading ? "Searching..." : "Search"}
-                </button>
-
-                <button
-                  onClick={handleReset}
-                  disabled={loading}
-                  className="px-6 py-2 bg-red-500 text-white rounded-md hover:bg-gray-600"
-                >
-                  Reset
-                </button>
-              </div>
-              {!showResults && !loading && (
-                <div className="mt-6 text-center py-12 bg-white rounded-lg border border-gray-200">
-                  <FileText className="mx-auto h-12 w-12 text-gray-400 mb-4" />
-                  <p className="text-gray-500 text-lg">
-                    Click Search to view candidates pending for DVETO approval
-                  </p>
-                  <p className="text-gray-400 text-sm mt-2">
-                    Select Admission Session and Course, then click Search
-                  </p>
-                </div>
-              )}
-
-              {/* Candidate List Table */}
-              {showResults && candidateData.length > 0 && (
-                <fieldset className="rounded-md border border-gray-300 p-4 bg-white">
-                  <legend
-                    className={`flex items-center text-base font-semibold text-white border-2 border-gray-300 px-3 py-1.5 rounded-md ml-4 ${color}`}
-                  >
-                    <FileText className="w-4 h-4 mr-2" />
-                    Candidate List Pending For DVETO Approval (
-                    {candidateData.length})
-                  </legend>
-
-                  <div
-                    className="mt-3 w-full"
-                    style={{
-                      minWidth: "100%",
-                    }}
-                  >
-                    <FilteredTableComponent
-                      data={candidateData}
-                      columns={tableColumns}
-                      renderCell={renderCell}
-                      showCheckbox={true}
-                      isRowSelectable={isRowSelectable}
-                      onSelectionChange={handleSelectionChange}
-                      sortable={true}
-                      searchable={true}
-                      exportable={true}
-                      showExcel={true}
-                      showPDF={false}
-                      maxHeight="600px"
-                    />
-                  </div>
-                </fieldset>
-              )}
-
-              {/* Action Buttons */}
-              {showSubmitButton && (
-                <div className="text-center pt-4 pb-4 space-x-4">
-                  <button
-                    onClick={handleSubmit}
-                    disabled={loading || selectedCandidates.length === 0}
-                    className="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-50"
-                  >
-                    {loading ? "Processing..." : "Send to DVETO"}
-                  </button>
-                  <button
-                    onClick={handleRecall}
-                    disabled={loading || selectedCandidates.length === 0}
-                    className="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-50"
-                  >
-                    {loading ? "Processing..." : "Recall from DVETO"}
-                  </button>
-                </div>
-              )}
-
-              {/* Loading State */}
-              {loading && (
-                <div className="text-center py-8">
-                  <p className="text-gray-500">Loading...</p>
-                </div>
-              )}
             </div>
-          </div>
         </div>
-      </div>
     );
 };
 

@@ -598,7 +598,7 @@ const SDIScheduleInspection = () => {
 
     const popup = window.open(
       //`${window.location.origin}/React/InstituteDetailsPrint?instituteId=${instituteId}&courseCode=${courseCode}`,
-      `${window.location.origin}/React/InspectionApplication?P1=${instituteId}&P2=${profileId}`,
+      `${window.location.origin}/InspectionApplication?P1=${instituteId}&P2=${profileId}`,
 
       "InstituteDetailsPrint",
       `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`,

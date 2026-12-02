@@ -2899,6 +2899,17 @@ public string SaveLOIStatus(SaveLOIStatus entity)
                 if (dt.Columns.Cast<DataColumn>().Any(c => c.ColumnName == "CandidateFullName"))
                     entity.CandidateFullName = dr["CandidateFullName"].ToString();
 
+                if (dt.Columns.Contains("CategoriesID"))
+                {
+                    string categoryId = dr["CategoriesID"]?.ToString()?.Trim();
+
+                    entity.CategoriesID = int.TryParse(categoryId, out int id)
+                        ? id
+                        : null;
+                }
+                if (dt.Columns.Cast<DataColumn>().Any(c => c.ColumnName == "NotPublishedReason"))
+                    entity.NotPublishedReason = dr["NotPublishedReason"].ToString();
+
                 lst.Add(entity);
             }
 
@@ -2924,13 +2935,13 @@ public string SaveLOIStatus(SaveLOIStatus entity)
             }
             return lst;
         }
-        public List<SucessStoryEntity> SearchSuccessStory(Int32 DistrictID, Int32 SectorID, Int64 InstituteID, Int64 CoureseID, Int16 PublishStatus)
+        public List<SucessStoryEntity> SearchSuccessStory(int DistrictID, int  SectorID, long InstituteID, long CoureseID, short PublishStatus, int  CategoriesID)
         {
             List<SucessStoryEntity> lst = new List<SucessStoryEntity>();
             try
             {
                 DataTable dt = null;
-                dt = objData.SearchSuccessStory(DistrictID, SectorID, InstituteID, CoureseID, PublishStatus);
+                dt = objData.SearchSuccessStory(DistrictID, SectorID, InstituteID, CoureseID, PublishStatus, CategoriesID);
                 return FillSucessStoryEntity(dt);
 
             }
@@ -3207,7 +3218,8 @@ public string SaveInstituteManagementDetails(InstituteManagementDetailsEntity en
         int? districtID,
         int? talukaID,
         string Status,
-        int? RegionID)
+        int? RegionID,
+        int? UserTypeID)
         {
             RequirementInstitutionFundingResponse response = new RequirementInstitutionFundingResponse
             {
@@ -3217,7 +3229,7 @@ public string SaveInstituteManagementDetails(InstituteManagementDetailsEntity en
 
             try
             {
-                DataSet ds = objData.GetRequirementInstitutionFundingDetails(financialYear, stateID, districtID, talukaID, Status, RegionID);
+                DataSet ds = objData.GetRequirementInstitutionFundingDetails(financialYear, stateID, districtID, talukaID, Status, RegionID, UserTypeID);
 
                 if (ds != null && ds.Tables.Count > 0)
                 {
@@ -3319,6 +3331,11 @@ public string SaveInstituteManagementDetails(InstituteManagementDetailsEntity en
                     summary.PPP_BalanceAsOnDate_Sum = dr["PPP_BalanceAsOnDate_Sum"] != DBNull.Value ? Convert.ToDecimal(dr["PPP_BalanceAsOnDate_Sum"]) : 0;
                     summary.StateFund_Total_Sum = dr["StateFund_Total_Sum"] != DBNull.Value ? Convert.ToDecimal(dr["StateFund_Total_Sum"]) : 0;
                     summary.GrandTotal_Sum = dr["GrandTotal_Sum"] != DBNull.Value ? Convert.ToDecimal(dr["GrandTotal_Sum"]) : 0;
+
+                    summary.ROCount = dr["ROCount"] != DBNull.Value ? Convert.ToInt32(dr["ROCount"]) : 0;
+                    summary.DVETOCount = dr["DVETOCount"] != DBNull.Value ? Convert.ToInt32(dr["DVETOCount"]) : 0;
+                    summary.BTRICount = dr["BTRICount"] != DBNull.Value ? Convert.ToInt32(dr["BTRICount"]) : 0;
+                    summary.TotalOffices = dr["TotalOffices"] != DBNull.Value ? Convert.ToInt32(dr["TotalOffices"]) : 0;
 
 
 
@@ -4376,6 +4393,25 @@ public string SaveInstituteManagementDetails(InstituteManagementDetailsEntity en
         }
 
 
+        public DataTable GetRejectedPageChangeTracking(long? InstituteID = null)
+        {
+            DataTable ds = null;
+
+            try
+            {
+                ds = objData.GetRejectedPageChangeTracking(InstituteID);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(
+                    ex.Message,
+                    "GetRejectedPageChangeTracking",
+                    InstituteID.HasValue ? InstituteID.Value.ToString() : "ALL");
+            }
+
+            return ds;
+        }
+
 
         public List<ApprovalOrderSummaryEntity> GetApprovalOrdersByYear(int Year)
         {
@@ -4672,6 +4708,20 @@ public string SaveInstituteManagementDetails(InstituteManagementDetailsEntity en
             catch (Exception ex)
             {
                 CommonHelper.SaveException(ex.Message, "Institute_GetCourseRenewalDetails : " + CollegeID);
+                throw ex;
+            }
+            return dt;
+        }
+        public DataTable CheckSuccessStoryDuplicateCategory(string CandidateProfileID, int CategoriesID, long ID)
+        {
+            DataTable dt = new DataTable();
+            try
+            {
+                dt = objData.CheckSuccessStoryDuplicateCategory(CandidateProfileID, CategoriesID, ID);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "CheckSuccessStoryDuplicateCategory : " + CandidateProfileID);
                 throw ex;
             }
             return dt;

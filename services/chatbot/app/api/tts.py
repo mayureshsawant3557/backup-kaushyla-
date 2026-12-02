@@ -22,8 +22,8 @@ def get_tts_service_config() -> tuple[str, dict, tuple[float, float]]:
     """Resolves Somya TTS target endpoint, auth headers, and bounded timeouts."""
     base_url = settings.effective_tts_url
     api_key = (getattr(settings, "SOMYA_TTS_API_KEY", "") or "").strip()
-    connect_to = float(getattr(settings, "TTS_CONNECT_TIMEOUT_SEC", 3.5))
-    read_to = float(getattr(settings, "TTS_READ_TIMEOUT_SEC", 30.0))
+    connect_to = float(getattr(settings, "TTS_CONNECT_TIMEOUT_SEC", 1.5))
+    read_to = float(getattr(settings, "TTS_READ_TIMEOUT_SEC", 5.0))
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["X-TTS-Api-Key"] = api_key
@@ -435,12 +435,13 @@ async def text_to_speech(req: TTSRequest):
             # Fallback to Parler
             try:
                 resp = requests.post(
-                    f"{TTS_SERVER_URL}/synthesize",
+                    f"{tts_url}/synthesize",
                     json={
                         "text": target_text,
                         "language": tts_lang,
                         "engine": "parler"
                     },
+                    headers=tts_headers,
                     timeout=30
                 )
                 if resp.status_code == 200 and resp.content:

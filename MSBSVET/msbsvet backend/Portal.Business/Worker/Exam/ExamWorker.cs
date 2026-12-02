@@ -1394,6 +1394,98 @@ namespace Admission.Business
 
             return retVal;
         }
+
+        public DataSet GetSixMonthOneYearResultStatus(Int32 UserTypeID, Int32 ExamTypeID, Int32 ExaminationID, Int32 MarksSubmissionStatus, Int64 InstituteID, Int64 EvaluationCenterID, Int64 CourseID, string SubjectCode, Int32 SubjectTypeID, string UserLoginID, Int32 DistrictID)
+        {
+            DataSet ds = new DataSet();
+            try
+            {
+                ds = objData.GetSixMonthOneYearResultStatus(UserTypeID, ExamTypeID, ExaminationID, MarksSubmissionStatus, InstituteID, EvaluationCenterID, CourseID, SubjectCode, SubjectTypeID, UserLoginID, DistrictID);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "GetSixMonthOneYearResultStatus UserTypeID:" + UserTypeID.ToString() + " ExamTypeID :" + ExamTypeID.ToString() + " ExaminationID : " + ExaminationID.ToString());
+                throw ex;
+            }
+            return ds;
+        }
+        public DataSet GetTwoYearResultStatus(Int32 UserTypeID, Int32 ExamTypeID, Int32 ExaminationID, Int32 MarksSubmissionStatus, Int64 InstituteID, Int64 EvaluationCenterID, Int64 CourseID, string SubjectCode, Int32 SubjectTypeID, string UserLoginID, Int32 DistrictID)
+        {
+            DataSet ds = new DataSet();
+            try
+            {
+                ds = objData.GetTwoYearResultStatus(UserTypeID, ExamTypeID, ExaminationID, MarksSubmissionStatus, InstituteID, EvaluationCenterID, CourseID, SubjectCode, SubjectTypeID, UserLoginID, DistrictID);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "GetTwoYearResultStatus UserTypeID:" + UserTypeID.ToString() + " ExamTypeID :" + ExamTypeID.ToString() + " ExaminationID : " + ExaminationID.ToString());
+                throw ex;
+            }
+            return ds;
+        }
+        public DataTable GetAdmissionYearByExaminationID(Int32 ExaminationID)
+        {
+            DataTable dt = new DataTable();
+            try
+            {
+                dt = objData.GetAdmissionYearByExaminationID(ExaminationID);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "GetAdmissionYearByExaminationID :" + ExaminationID.ToString());
+                throw ex;
+            }
+            return dt;
+        }
+        public DataSet GetInstituteCourseResultSummary(Int32 UserTypeID, Int32 ExamTypeID, Int32 ExaminationID, Int64 InstituteID, Int64 CourseID, string UserLoginID, Int32 DistrictID, Int32 MarksSubmissionStatus)
+        {
+            DataSet ds = new DataSet();
+            try
+            {
+                ds = objData.GetInstituteCourseResultSummary(UserTypeID, ExamTypeID, ExaminationID, InstituteID, CourseID, UserLoginID, DistrictID, MarksSubmissionStatus);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "GetInstituteCourseResultSummary UserTypeID:" + UserTypeID.ToString() + " ExamTypeID :" + ExamTypeID.ToString() + " ExaminationID : " + ExaminationID.ToString());
+                throw ex;
+            }
+            return ds;
+        }
+
+        public DataTable GetExaminationWiseRegularRepeaterCount(Int32 ExaminationID1)
+        {
+            DataTable dt = new DataTable();
+
+            try
+            {
+                dt = objData.GetExaminationWiseRegularRepeaterCount(ExaminationID1);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(
+                    ex.Message,
+                    "GetExaminationWiseRegularRepeaterCount : " + ExaminationID1.ToString()
+                );
+
+                throw;
+            }
+
+            return dt;
+        }
+        public DataTable GetCourseByCollegeIDExamID(Int32 ExaminationID, Int64 InstituteID)
+        {
+            DataTable dt = new DataTable();
+            try
+            {
+                dt = objData.GetCourseByCollegeIDExamID(ExaminationID, InstituteID);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "GetCourseByCollegeIDExamID ExaminationID:" + ExaminationID.ToString() + " InstituteID: "+InstituteID.ToString());
+                throw ex;
+            }
+            return dt;
+        }
     }
  }
 

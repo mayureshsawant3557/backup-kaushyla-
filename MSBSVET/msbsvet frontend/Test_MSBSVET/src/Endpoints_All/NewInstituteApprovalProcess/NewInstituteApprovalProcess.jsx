@@ -59,3 +59,5 @@ export const GenerateInstituteCode = `${baseURL}/api/InstituteBase/GenerateInsti
 export const GetInstituteCodeDetails = `${baseURL}/api/InstituteBase/GetInstituteCodeDetails`;
 
 export const GetSecretaryDVETOInstituteStatus = `${baseURL}/api/InstituteBase/SecretaryDVETOInstituteStatus`;
+
+export const GetRejectedPageChangeTracking = `${baseURL}/api/InstituteBase/GetRejectedPageChangeTracking`;

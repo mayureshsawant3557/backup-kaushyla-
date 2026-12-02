@@ -43,6 +43,7 @@ import SuccessStoriesPublish from "../pages/Secretary/SuccessStoriesPublish";
 import SuccessStories from "../Component/Institute/SuccessStories";
 
 import GreenFieldRequirement from "../Component/ITISpecification/GreenFieldRequirement";
+import HolidayAttendenceManage from "../Component/Institute/Dashboard/HolidayAttendenceManage";
 
 // Protected Route Component
 const ProtectedGovRoute = ({ children, isGovCollege, loading }) => {
@@ -83,6 +84,7 @@ function InstituteRoutes({
   userTypeId,
   isLoggedIn,
   onLoginStateChange,
+  userType,
 }) {
   const [isGovCollege, setIsGovCollege] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -127,7 +129,9 @@ function InstituteRoutes({
 
   return (
     <>
-      <MandatoryTaskPopup userLoginId={userLoginId} userTypeId={userTypeId} />
+      {/* {userType?.toLowerCase() === "institute" && (
+        <MandatoryTaskPopup userLoginId={userLoginId} userTypeId={userType} />
+      )} */}
 
       <Routes>
         <Route
@@ -382,6 +386,15 @@ function InstituteRoutes({
           element={
             <PaddedLayout>
               <SuccessStories />
+            </PaddedLayout>
+          }
+        />
+
+        <Route
+          path="HolidayAttendenceManage"
+          element={
+            <PaddedLayout>
+              <HolidayAttendenceManage />
             </PaddedLayout>
           }
         />

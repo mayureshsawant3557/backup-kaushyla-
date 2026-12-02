@@ -17,6 +17,10 @@ import Approval from "../pages/Secretary/Affiliation/Approval";
 import Approveorder from "../pages/Secretary/Affiliation/Approveorder";
 import InstituteCodeGenerateComponent from "../pages/Secretary/Affiliation/InstituteCodeGenerateComponent";
 import ApprovalCourseSummary from "../pages/Secretary/Affiliation/ApprovalCourse";
+import UnauthorizedInstituteDetails from "../pages/Secretary/UnauthorizedInstitute/UnauthorizedInstituteDetails";
+// import UnauthorizedInsituteStatus from "../pages/Secretary/UnauthorizedInstitute/unauthorizedInsituteStatus";
+import UnauthorizedInstituteStatus from "../pages/Secretary/UnauthorizedInstitute/UnauthorizedInstituteStatus";
+import SecurityDepositeReport from "../pages/Secretary/SecurityDepositeReport";
 
 function SecretaryRoutes({ userLoginId, isLoggedIn, onLoginStateChange }) {
   return (
@@ -146,6 +150,30 @@ function SecretaryRoutes({ userLoginId, isLoggedIn, onLoginStateChange }) {
           </PaddedLayout>
         }
       />
+      <Route
+        path="UnauthorizedInstituteDetails"
+        element={
+          <PaddedLayout>
+            <UnauthorizedInstituteDetails />
+          </PaddedLayout>
+        }
+      />
+      <Route
+        path="UnauthorizedInstituteStatus"
+        element={
+          <PaddedLayout>
+            <UnauthorizedInstituteStatus />
+          </PaddedLayout>
+        }
+      />
+      <Route
+              path="SecurityDepositeReport"
+              element={
+                  <PaddedLayout>
+                      <SecurityDepositeReport />
+                  </PaddedLayout>
+              }
+          />
     </Routes>
   );
 }

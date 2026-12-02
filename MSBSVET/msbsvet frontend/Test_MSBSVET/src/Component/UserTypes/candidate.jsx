@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+﻿import { useState, useRef, useEffect } from "react";
 import FormComponent from "../formcomponent/FormComponent";
 import DropdownComponent from "../formcomponent/DropdownComponent";
 import SecurityQuestion from "../formcomponent/SecurityQuestion";
@@ -85,86 +85,6 @@ const Candidate = () => {
         }
         return () => clearTimeout(timer);
     }, [resendCooldown]);
-
-    // Safe AI Assistant Autofill event listener
-    useEffect(() => {
-        const handleAutofill = (e) => {
-            if (e && e.detail) {
-                const d = e.detail;
-                
-                // ITI registration flow control
-                if (d.itiRegistered === "yes") {
-                    setShowItiFields(true);
-                    setShowRemainingFields(false);
-                } else {
-                    // Reveal remaining fields on form so user can immediately see and verify values
-                    setShowRemainingFields(true);
-                    setShowItiFields(false);
-                }
-
-                // Normalize gender if provided
-                let normalizedGender = d.gender;
-                if (normalizedGender) {
-                    const g = String(normalizedGender).toLowerCase().trim();
-                    if (g === 'm' || g === 'male' || g.includes('पुरुष') || g.includes('purush') || g.includes('boy') || g.includes('man')) {
-                        normalizedGender = 'M';
-                    } else if (g === 'f' || g === 'female' || g.includes('महिला') || g.includes('स्त्री') || g.includes('mahila') || g.includes('girl') || g.includes('woman')) {
-                        normalizedGender = 'F';
-                    } else if (g === 'o' || g === 'other' || g.includes('इतर')) {
-                        normalizedGender = 'O';
-                    }
-                }
-
-                // Normalize DOB to DD/MM/YYYY for DateInput component
-                let normalizedDob = d.dob;
-                if (normalizedDob && /^\d{4}-\d{2}-\d{2}$/.test(normalizedDob)) {
-                    const [y, m, day] = normalizedDob.split('-');
-                    normalizedDob = `${day}/${m}/${y}`;
-                }
-
-                // Filter out filler words like "आहे", "हो", "नाही" from name fields
-                const STOP_WORDS = new Set(['आहे', 'हे', 'हो', 'होय', 'नाही', 'नको', 'skip', 'cancel', 'wait', 'stop']);
-                const validFirstName = d.firstName && !STOP_WORDS.has(d.firstName.trim().toLowerCase()) ? d.firstName : null;
-                const validMiddleName = d.middleName && !STOP_WORDS.has(d.middleName.trim().toLowerCase()) ? d.middleName : null;
-                const validLastName = d.lastName && !STOP_WORDS.has(d.lastName.trim().toLowerCase()) ? d.lastName : null;
-
-                setFormData(prev => ({
-                    ...prev,
-                    itiRegistered: d.itiRegistered || prev.itiRegistered || "no",
-                    ...(d.registrationNumber && { registrationNumber: d.registrationNumber }),
-                    ...(validFirstName && { firstName: validFirstName }),
-                    ...(validMiddleName && { middleName: validMiddleName }),
-                    ...(validLastName && { lastName: validLastName }),
-                    ...(d.email && { email: d.email }),
-                    ...(d.primaryMobile && { primaryMobile: d.primaryMobile }),
-                    ...(d.secondaryMobile && { secondaryMobile: d.secondaryMobile }),
-                    ...(normalizedGender && { gender: normalizedGender }),
-                    ...(normalizedDob && { dob: normalizedDob }),
-                }));
-                if (normalizedDob) {
-                    setDob(normalizedDob);
-                }
-
-                // Clear validation errors for newly filled fields
-                setErrors(prev => {
-                    const next = { ...prev };
-                    if (d.firstName) delete next.firstName;
-                    if (d.middleName) delete next.middleName;
-                    if (d.lastName) delete next.lastName;
-                    if (d.email) delete next.email;
-                    if (d.primaryMobile) delete next.primaryMobile;
-                    if (d.secondaryMobile) delete next.secondaryMobile;
-                    if (normalizedDob) delete next.dob;
-                    if (normalizedGender) delete next.gender;
-                    if (d.registrationNumber) delete next.registrationNumber;
-                    delete next.itiRegistered;
-                    return next;
-                });
-            }
-        };
-        window.addEventListener('msbsvet:autofill', handleAutofill);
-        return () => window.removeEventListener('msbsvet:autofill', handleAutofill);
-    }, []);
 
     // Get gender options from API
     useEffect(() => {
@@ -293,17 +213,11 @@ const Candidate = () => {
         if (!formData.dob) {
             newErrors.dob = "Date of birth is required.";
         } else {
-            let dobDate;
-            if (/^\d{2}\/\d{2}\/\d{4}$/.test(formData.dob)) {
-                const [d, m, y] = formData.dob.split("/").map(Number);
-                dobDate = new Date(y, m - 1, d);
-            } else {
-                dobDate = new Date(formData.dob);
-            }
+            const dobDate = new Date(formData.dob);
             const today = new Date();
             const age = today.getFullYear() - dobDate.getFullYear();
-            if (isNaN(age) || age < 14 || age > 100) {
-                newErrors.dob = "Please enter a valid date of birth (minimum 14 years).";
+            if (age < 14 || age > 100) {
+                newErrors.dob = "Please enter a valid date of birth.";
             }
         }
 
@@ -347,9 +261,9 @@ const Candidate = () => {
         if (formData.itiRegistered === "yes" && showItiFields) {
             if (!formData.registrationNumber) {
                 newErrors.registrationNumber = "ITI Registration Number is required.";
-            } else if (!/^202[1-5]/.test(formData.registrationNumber)) {
+            } else if (!/^202[1-6]/.test(formData.registrationNumber)) {
                 newErrors.registrationNumber =
-                    "Registration Number must start with a year from 2021 to 2025.";
+                    "Registration Number must start with a year from 2021 to 2026.";
             }
         }
 
@@ -403,7 +317,7 @@ const Candidate = () => {
             userLoginID: "",
             ipAddress: ipAddress,
             pageCode: "Registration",
-            isAdmissionDataFetch: 0,
+            isAdmissionDataFetch: formData.itiRegistered === "yes" ? 1 : 0,
             listJobRole: (formData.jobRoles || []).map(role => ({
                 id: 0,
                 candidateID: 0,
@@ -818,13 +732,13 @@ const Candidate = () => {
             return;
         }
 
-        if (!/^202[1-5]/.test(formData.registrationNumber)) {
+        if (!/^202[1-6]/.test(formData.registrationNumber)) {
             Swal.fire({
                 title: "Invalid Registration Number",
-                text: "Registration Number must start with 2021 or 2025.",
+                text: "Registration Number must start with 2021 or 2026.",
                 icon: "error"
             });
-            setErrors(prev => ({ ...prev, registrationNumber: "Registration Number must start with 2021 or 2025." }));
+            setErrors(prev => ({ ...prev, registrationNumber: "Registration Number must start with 2021 or 2026." }));
             return;
         }
 
@@ -868,7 +782,8 @@ const Candidate = () => {
 
             Swal.close();
 
-            if (response.data?.Status === "Success" && response.data.Data) {
+            if (response.data?.Status === "Success" && response.data.Data && response.data.Data?.RegistrationNumber!=null) {
+                
                 const userData = response.data.Data;
 
                 // Since backend now validates all three parameters, if we get data back, it means all details match
@@ -1012,7 +927,7 @@ const Candidate = () => {
                             )}
                         </label>
                         <p className="mt-1 text-sm text-gray-600">
-                            (Only ITI Admission Seat Number starts with 2021 to 2025)
+                            (Only ITI Admission Seat Number starts with 2021 to 2026)
                         </p>
 
                         <div className="mt-2 flex items-center space-x-6">
@@ -1315,6 +1230,7 @@ const Candidate = () => {
                                             }))
                                         }
                                         onValidationChange={handleCaptchaValidation}
+                                        caseSensitive={true}
                                     />
                                     <div className="mt-4">
                                         <button type="submit" className="rounded-full bg-[#bc460b] px-8 py-3 text-white">

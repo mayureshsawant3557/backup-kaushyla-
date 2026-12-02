@@ -554,14 +554,6 @@ const ExaminationSearch = () => {
         });
     }, [subjectTableRows, subjectDateTimeMap]);
 
-    // ✅ CHANGED: Now fetches marks in batches of 10 concurrent requests
-    // instead of firing one request per distinct course ID all at once.
-    // With small uploads this made no visible difference, but a 150-row
-    // upload can easily span 30-50+ distinct courses, and firing that many
-    // requests in parallel was contributing to the refresh silently
-    // failing (or coming back incomplete) for large uploads. Any single
-    // course's marks failing to load is still non-fatal - it's caught per
-    // request below and just leaves that course's marks blank.
     const fetchAndMergeSubjectMarks = async (rows) => {
         if (!rows?.length || !isCurrentYear) return rows;
 

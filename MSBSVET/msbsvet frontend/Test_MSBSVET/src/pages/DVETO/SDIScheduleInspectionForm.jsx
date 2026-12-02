@@ -388,7 +388,7 @@ const SDIScheduleInspectionForm = () => {
 
     const openInspectionPopup = () => {
         const popup = window.open(
-            `${window.location.origin}/React/InspectionApplication?P1=${instituteID}&P2=${userLoginID}`,
+            `${window.location.origin}/InspectionApplication?P1=${instituteID}&P2=${userLoginID}`,
             "InspectionApplication",
             `width=1000,height=750,left=${(window.screen.width - 1000) / 2},top=${(window.screen.height - 750) / 2},resizable=yes,scrollbars=yes`
         );
@@ -397,7 +397,7 @@ const SDIScheduleInspectionForm = () => {
 
     const openLoIPopup = () => {
         const popup = window.open(
-            `${window.location.origin}/React/LOIApplicationPrintForm?P1=${instituteID}&P2=${userLoginID}`,
+            `${window.location.origin}/LOIApplicationPrintForm?P1=${instituteID}&P2=${userLoginID}`,
             "InspectionApplication",
             `width=1000,height=700,left=${(window.screen.width - 1000) / 2},top=${(window.screen.height - 700) / 2},resizable=yes,scrollbars=yes`
         );
@@ -406,7 +406,7 @@ const SDIScheduleInspectionForm = () => {
 
     const openLoIPdf = () => {
         const popup = window.open(
-            `${window.location.origin}/React/PrintLOI?P1=${instituteID}&P2=${userLoginID}`,
+            `${window.location.origin}/PrintLOI?P1=${instituteID}&P2=${userLoginID}`,
             "LetterOfIntent",
             `width=1000,height=700,left=${(window.screen.width - 1000) / 2},top=${(window.screen.height - 700) / 2},resizable=yes,scrollbars=yes`
         );
@@ -417,7 +417,7 @@ const SDIScheduleInspectionForm = () => {
         if (!instituteId) return;
         const popup = window.open(
             //`${window.location.origin}/React/InstituteDetailsPrint?instituteId=${instituteId}&courseCode=${courseCode}`,
-            `${window.location.origin}/React/InspectionApplication?P1=${instituteId}&P2=${userLoginID}`,
+            `${window.location.origin}/InspectionApplication?P1=${instituteId}&P2=${userLoginID}`,
             "InstituteDetailsPrint",
             `width=1000,height=750,left=${(window.screen.width - 1000) / 2},top=${(window.screen.height - 750) / 2},resizable=yes,scrollbars=yes`
         );

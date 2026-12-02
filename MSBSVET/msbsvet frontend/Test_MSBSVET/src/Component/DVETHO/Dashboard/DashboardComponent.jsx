@@ -1,5 +1,7 @@
 ﻿import { useState, useEffect } from "react";
 import Dashboard from "../../formcomponent/DashboardComponent";
+import { GetAdminDashboard } from "../../../Endpoints_All/Account/userManagement";
+
 import {
   userDetailsAPI,
   secretaryDashboardAPI,
@@ -14,10 +16,52 @@ const DvethoDashboardPage = () => {
   const [error, setError] = useState(null);
 
   const [pendencyData, setPendencyData] = useState({});
-  const [pendencyLoading, setPendencyLoading] = useState(true);
+    const [pendencyLoading, setPendencyLoading] = useState(true);
+
+    const [districtData, setDistrictData] = useState({});
+    const [districtLoading, setDistrictLoading] = useState(true);
 
   const { userInfo } = useAuth();
-  const user = userInfo;
+    const user = userInfo;
+    const userTypeId = userInfo?.UserTypeID;
+    const userLoginId = userInfo?.UserLoginID;
+
+    //const isDistrict = user?.UserTypeID === 14; // Check for District role text
+
+    //DISTRICT DASHBOARD DATA FETCHING
+    useEffect(() => {
+        const fetchDistrictData = async () => {
+            try {
+                setDistrictLoading(true);
+                const response = await agent.get(
+                    `${GetAdminDashboard}?userTypeId=${userTypeId}&userLoginId=${userLoginId}`
+                );
+
+
+                // Assumes C# returns the 5 properties inside the first row of Table/Table1
+                const dataRow = response?.data?.Data?.Table1?.[0] || response?.data?.Data?.Table?.[0] || {};
+
+                setDistrictData({
+                    TotalRegistered: Number(dataRow.TotalRegistered) || 0,
+                    Admitted: Number(dataRow.Admitted) || 0,
+                    Approved: Number(dataRow.Approved) || 0,
+                    ApprovalPending: Number(dataRow.ApprovalPending) || 0,
+                    ApprovalRejected: Number(dataRow.ApprovalRejected) || 0,
+                });
+            } catch (err) {
+
+            } finally {
+                setDistrictLoading(false);
+            }
+        };
+
+
+        if (userTypeId === 14) {
+            fetchDistrictData();
+        } else {
+            setDistrictLoading(false);
+        }
+    }, [userTypeId, userLoginId]);
 
   const fetchUserData = async () => {
     try {
@@ -109,12 +153,19 @@ const DvethoDashboardPage = () => {
     );
   }
 
-  return (
-    <Dashboard
+    return (
+      <>
+      <Dashboard
       displayData={apiData}
       pendencyData={pendencyData}
-      pendencyLoading={pendencyLoading}
-    />
+                pendencyLoading={pendencyLoading}
+                districtData={districtData}
+                districtLoading={districtLoading}
+      />
+
+      
+      </>
+    
   );
 };
 

@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import chat, courses, institutes, navigation, downloads, admin, tts
 from app.core.config import settings
 from app.services.rag_service import rag_service
+from app.services.llm_router import llm_router
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -36,10 +37,11 @@ app.include_router(admin.router, prefix="/api", tags=["Admin"])
 @app.on_event("startup")
 async def startup_event():
     """Verify configuration on startup."""
-    if not settings.GEMINI_API_KEY:
-        logger.error("GEMINI_API_KEY is not set! The chatbot will not work.")
+    if not llm_router.has_any_provider():
+        logger.error("No LLM API keys configured! The chatbot LLM will fall back to static replies.")
     else:
-        logger.info("GEMINI_API_KEY is configured.")
+        status = llm_router.status()
+        logger.info(f"LLM router ready: {status['providers']}")
     
     # Check ChromaDB document count
     doc_count = rag_service.get_document_count()
@@ -49,7 +51,7 @@ async def startup_event():
         logger.info(f"ChromaDB has {doc_count} document chunks indexed.")
     
     logger.info(f"Embedding model: {settings.EMBEDDING_MODEL}")
-    logger.info(f"LLM model: {settings.LLM_MODEL}")
+    logger.info(f"Primary LLM model: {settings.LLM_MODEL}")
 
 
 @app.get("/health")
@@ -65,6 +67,7 @@ async def health_check():
             "embedding": settings.EMBEDDING_MODEL,
             "llm": settings.LLM_MODEL
         },
+        "llm_router": llm_router.status(),
         "chroma_documents": doc_count
     }
 

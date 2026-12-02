@@ -130,5 +130,28 @@ namespace Portal.Data
 
             return _dbAccess.ExecuteScalar("CMS_UpdateFixedOrientationIssueImage", param).ToString();
         }
+
+        public string UpdatePageActivityAccessDates(Int32 UserID, DateTime? StartDate, DateTime? EndDate,string PageCode ,string PageName)
+        {
+            var param = new Dictionary<string, object>();
+
+            param.Add("@UserID", UserID);
+            param.Add("@StartDate", StartDate);
+            param.Add("@EndDate", EndDate);
+            param.Add("@PageCode", PageCode);
+            param.Add("@PageName", PageName);
+
+
+            return _dbAccess.ExecuteScalar("Base_UpdatePageActivityAccessDates", param).ToString();
+        }
+
+        public DataTable GetEligibleUser(Int32 PageID  )
+        {
+            var param = new Dictionary<string, object>();
+
+            param.Add("@PageID", PageID);
+           
+            return _dbAccess.GetDataTable("Base_GetPageActivityEligibleUsers", param);
+        }
     }
 }

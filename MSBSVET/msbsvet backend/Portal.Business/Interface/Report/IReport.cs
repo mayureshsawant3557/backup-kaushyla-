@@ -14,7 +14,7 @@ namespace Portal.Business.Interface.Report
     {
         DataSet GetReportsList();
         DataSet GenerateReport(int ReportID, int UserTypeID);
-        DataSet GetCandidateList(long CourseID, long CollegeID, int AdmissionYearID, string Flag, int RegionID);
+        DataSet GetCandidateList(long CourseID, long CollegeID, int AdmissionYearID, string Flag, int RegionID,long BatchID, int BatchTypeId);
         DataSet GetITIPrincipalDetails(int ManagementType, string InstType1, string InstType2);
         DataSet GetManagementTypes();
         DataTable GetCompositReport(int UserTypeID, string UserLoginID, int AdmissionSessionID);
@@ -27,5 +27,7 @@ namespace Portal.Business.Interface.Report
         DataSet GetSTEPCoordinatorsList();
         DataTable GetGreenFieldReportData(int FinancialYearID, int RegionID, int DistrictID, int TalukaID,int UserTypeID , string UserLoginID);
         DataTable GetGazetteReportData(int ExaminationID, char IsResultFresh, long InstituteID, char GazetteType, int DistrictID);
+
+        DataTable GetSecurityDepositeDetails();
     }
 }

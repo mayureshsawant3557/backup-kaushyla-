@@ -58,6 +58,8 @@ import RedirectAuthComponent from "./Component/Home/RedirectAuthComponent";
 import ProposedCourse from "./Component/ITIShortTermTraining/ProposedCourse";
 import DurationandCourseFee from "./Component/ITIShortTermTraining/DurationandCourseFee";
 import ShortTermBatchDetails from "./Component/ITIShortTermTraining/ShortTermBatchDetails";
+import STTUnitBatches from "./Component/ITIShortTermTraining/STTUnitBatches";
+import STTBatchDetails from "./Component/ITIShortTermTraining/STTBatchDetails";
 
 import NewIstituteApprovalProcessRoutes from "./routes/NewnstituteApprovalProcess";
 
@@ -126,7 +128,7 @@ import GreenRequirementsReportPage from "./pages/CMS/Reports/GreenRequirementsRe
 import PromotingOrganizationRegistration from "./pages/Registrations/PromotingOrganizationRegistration";
 import ElectionDutyReport from "./pages/CMS/Administration/ElectionDutyReport";
 import AttendanceDashboard from "./Component/Institute/Dashboard/AttandanceDashboard";
-//import AttendanceRegularization from "./Component/Institute/Dashboard/AttendanceRegularisationApproval";
+import AttendanceRegularization from "./Component/Institute/Dashboard/AttendanceRegularisationApproval";
 import RoRoutes from "./routes/RoRoutes";
 import DVETRoutes from "./routes/DVETRoutes";
 import PendingForApprovalCandidateListPage from "./Component/SuperAdmin/Reports/PendingForApprovalCandidateList";
@@ -135,11 +137,22 @@ import ITIPrincipalDetailsReport from "./Component/SuperAdmin/Reports/ITIPrincip
 import StateFund from "../src/pages/DVETO/StateFund";
 import ResultAndCertificateInstituteLong from "./pages/Obwc/ResultAndCertificateInstituteLong";
 import MbocwBatchwiseResult from "./pages/Obwc/MbocwBatchwiseResult";
+import ResultAndCertificateInstitute from "./pages/Obwc/ResultAndCertificateInstitute";
+
 import VerificationReport from "./Component/PrintApplicationForm/VerificationReport";
 import SecretaryDVETOInstituteStatusPage from "./pages/Secretary/SecretaryDVETOInstituteStatusPage";
 import OnlineReceipt from "./Component/Fee/OnlineReceipt";
+import HallTicketPrint from "./Component/Examination/Exam/Hallticketprint";
+import PrintEvaluationReportDownload from "./Component/Examination/Exam/PrintEvaluationReportDownload";
 
-const basename = "/React";
+import GrievanceRoutes from "./routes/GrievanceRoute";
+import UnauthorizedInstituteRoutes from "./routes/UnauthorizedInstituteRoute";
+import UnauthorizedInstituteDetails from "./pages/Secretary/UnauthorizedInstitute/UnauthorizedInstituteDetails";
+import UnauthorizedInstituteStatus from "./pages/Secretary/UnauthorizedInstitute/UnauthorizedInstituteStatus";
+
+
+import InspectionStats from "./pages/Secretary/InspectionStats";
+//const basename = "/React";
 const queryClient = new QueryClient();
 function Layout({ children, isLoggedIn, userLoginId }) {
   return (
@@ -155,6 +168,7 @@ function Layout({ children, isLoggedIn, userLoginId }) {
 }
 
 function AppContent() {
+  const location = useLocation();
   const {
     isLoggedIn,
     userLoginId,
@@ -207,6 +221,8 @@ function AppContent() {
     "/PrintLOI",
     "/CourseSummary",
     "/VerificationReport",
+    "/HallTicketPrint",
+    "/PrintEvaluationReportDownload",
   ];
 
   const isHideLayoutPage = pathsToHideLayout.some((path) =>
@@ -228,7 +244,7 @@ function AppContent() {
         />
         <Route path="/InstOnlineReceipt/*" element={<InstOnlineReceipt />} />
         <Route path="/BulkOnlineReceipt/*" element={<BulkOnlineReceipt />} />
-        <Route path="/OnlineReceipt/*" element={<OnlineReceipt/>}/>
+        <Route path="/OnlineReceipt/*" element={<OnlineReceipt />} />
         <Route
           path="/VerificationReceipt/*"
           element={<VerificationReceipt />}
@@ -265,6 +281,13 @@ function AppContent() {
         />
         <Route path="/PrintLOI" element={<PrintLOI />} />
         <Route path="/CourseSummary" element={<CourseSummary />} />
+
+        <Route path="/HallTicketPrint" element={<HallTicketPrint />} />
+
+        <Route
+          path="/PrintEvaluationReportDownload"
+          element={<PrintEvaluationReportDownload />}
+        />
       </Routes>
 
       {!isHideLayoutPage && (
@@ -347,14 +370,14 @@ function AppContent() {
                 </PaddedLayout>
               }
             />
-            {/*<Route
+            <Route
               path="/Institute/AttendanceRegularization"
               element={
                 <PaddedLayout>
-                  <AttendanceRegularization/>
+                  <AttendanceRegularization />
                 </PaddedLayout>
               }
-            />  */}
+            />
             <Route
               path="/Dashboard/RequirementSummary"
               element={<RequirementSummaryPage />}
@@ -380,6 +403,15 @@ function AppContent() {
               path="ShortTermCourse/ShortTermBatchDetails"
               element={<ShortTermBatchDetails />}
             />
+            <Route
+              path="ShortTermCourse/STTUnitBatches"
+              element={<STTUnitBatches />}
+            />
+            <Route
+              path="ShortTermCourse/STTBatchDetails"
+              element={<STTBatchDetails />}
+            />
+
             <Route
               path="/Fee/TransactionHistory"
               element={
@@ -422,7 +454,16 @@ function AppContent() {
               path="/Reports/SecretaryDVETOInstituteStatusPage"
               element={
                 <PaddedLayout>
-                  <SecretaryDVETOInstituteStatusPage />
+                      {/*<SecretaryDVETOInstituteStatusPage /> */}
+                      <InspectionStats />
+                </PaddedLayout>
+              }
+            />
+            <Route
+              path="/Reports/inspectionReport"
+              element={
+                <PaddedLayout>
+                      <InspectionStats />
                 </PaddedLayout>
               }
             />
@@ -560,6 +601,14 @@ function AppContent() {
               element={
                 <PaddedLayout>
                   <MbocwBatchwiseResult />
+                </PaddedLayout>
+              }
+            />
+            <Route
+              path="/Obwc/ResultAndCertificateInstitute"
+              element={
+                <PaddedLayout>
+                  <ResultAndCertificateInstitute />
                 </PaddedLayout>
               }
             />
@@ -757,12 +806,14 @@ function AppContent() {
                     "district",
                     "sc",
                     "gb",
+                    "helpdesk",
                   ]} //'institutetempary'
                 >
                   <InstituteRoutes
                     userLoginId={userLoginId}
                     isLoggedIn={isLoggedIn}
                     onLoginStateChange={handleLoginStateChange}
+                    userType={userType}
                   />
                   <NewIstituteApprovalProcessRoutes
                     userLoginId={userLoginId}
@@ -830,6 +881,7 @@ function AppContent() {
                     "institute",
                     "ro",
                     "gb",
+                    "btri",
                   ]}
                 >
                   <DvethoRoutes
@@ -871,9 +923,71 @@ function AppContent() {
                     "promotingorganization",
                     "staff",
                     "gb",
+                    "cms",
                   ]}
                 >
                   <SecretaryRoutes
+                    userLoginId={userLoginId}
+                    isLoggedIn={isLoggedIn}
+                    onLoginStateChange={handleLoginStateChange}
+                  />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/Grievance/*"
+              element={
+                <ProtectedRoute
+                  isLoggedIn={isLoggedIn}
+                  userType={userType}
+                  allowedTypes={["helpdesk", "board"]}
+                >
+                  <GrievanceRoutes />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Secretary pages under the /UnauthorizedInstitute URL.
+                Keep these ABOVE the /UnauthorizedInstitute/* wildcard route. */}
+            <Route
+              path="/UnauthorizedInstitute/UnauthorizedInstituteDetails"
+              element={
+                <ProtectedRoute
+                  isLoggedIn={isLoggedIn}
+                  userType={userType}
+                  allowedTypes={["sc"]}
+                >
+                  <PaddedLayout>
+                    <UnauthorizedInstituteDetails />
+                  </PaddedLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/UnauthorizedInstitute/UnauthorizedInstituteStatus"
+              element={
+                <ProtectedRoute
+                  isLoggedIn={isLoggedIn}
+                  userType={userType}
+                  allowedTypes={["sc"]}
+                >
+                  <PaddedLayout>
+                    <UnauthorizedInstituteStatus />
+                  </PaddedLayout>
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Complainant routes (unauthorized institute login) */}
+            <Route
+              path="/UnauthorizedInstitute/*"
+              element={
+                <ProtectedRoute
+                  isLoggedIn={isLoggedIn}
+                  userType={userType}
+                  allowedTypes={["unauthorizedinstitute"]}
+                >
+                  <UnauthorizedInstituteRoutes
                     userLoginId={userLoginId}
                     isLoggedIn={isLoggedIn}
                     onLoginStateChange={handleLoginStateChange}
@@ -995,6 +1109,10 @@ function AppContent() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="*"
+              element={!isLoggedIn ? <Navigate to="/" replace /> : null}
+            />
           </Routes>
         </Layout>
       )}
@@ -1023,36 +1141,6 @@ function ProtectedRoute({ children, isLoggedIn, userType, allowedTypes }) {
   return children;
 }
 
-//function ProtectedRoute({ children, isLoggedIn, userType, allowedTypes }) {
-//    const location = useLocation();
-
-//    console.log("ProtectedRoute check:", {
-//        isLoggedIn,
-//        userType,
-//        allowedTypes,
-//        path: location.pathname
-//    });
-
-//    // 1. Wait until userType is available (CRITICAL FIX)
-//    if (!userType) {
-//        return <div className="p-6 text-center">Loading session...</div>;
-//    }
-
-//    // 2. Check login
-//    if (!isLoggedIn) {
-//        console.log("Not logged in, redirecting to signin");
-//        return <Navigate to="/" replace />;
-//    }
-//    debugger;
-//    if (allowedTypes && !allowedTypes.includes(userType?.toLowerCase())) {
-//        console.log("User type not allowed, redirecting to unauthorized");
-//        return <Navigate to="/" replace />;
-//    }
-
-//    // 4. All good
-//    return children;
-//}
-
 // Loading Wrapper
 function LoaderWrapper() {
   const { loading } = useLoading();
@@ -1067,7 +1155,8 @@ function App() {
         <AuthProvider>
           <ThemeProvider>
             <PaymentProvider>
-              <BrowserRouter basename={basename}>
+              <BrowserRouter>
+                {/* <BrowserRouter basename={basename}> */}
                 <LoadingProvider>
                   <LoaderWrapper />
                   <AppContent />

@@ -325,7 +325,7 @@ Pending count: ${unselectedRows.length}`
 
         const finalId = id || row.InstituteID; 
 
-        const url = `/react/InstituteDetailsPrint?instituteId=${finalId}&courseCode=0`;
+        const url = `/InstituteDetailsPrint?instituteId=${finalId}&courseCode=0`;
 
         window.open(
             url,

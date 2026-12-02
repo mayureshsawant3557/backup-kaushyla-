@@ -77,12 +77,18 @@ const Footer = () => {
 
             {/* Social Links */}
             <div className="flex gap-2.5 pt-0.5">
-              <div className="bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-600 p-1.5 rounded-lg cursor-pointer hover:scale-110 transition-all shadow-md">
+              <a href="https://www.instagram.com/maha_skill_board?igsh=MTN0Znlhd2wycnQxYQ==" target="_blank" rel="noopener noreferrer" className="bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-600 p-1.5 rounded-lg cursor-pointer hover:scale-110 transition-all shadow-md">
+                <Instagram size={18} />
+              </a>
+              <a href="https://www.facebook.com/mahaskillboard" target="_blank" rel="noopener noreferrer" className="bg-[#1877F2] p-1.5 rounded-lg cursor-pointer hover:scale-110 transition-all shadow-md">
+                <Facebook size={18} fill="white" strokeWidth={0} />
+              </a>
+              {/* <div className="bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-600 p-1.5 rounded-lg cursor-pointer hover:scale-110 transition-all shadow-md">
                 <Instagram size={18} />
               </div>
               <div className="bg-[#1877F2] p-1.5 rounded-lg cursor-pointer hover:scale-110 transition-all shadow-md">
                 <Facebook size={18} fill="white" strokeWidth={0} />
-              </div>
+              </div> */}
               <a href="https://wa.me/918655944852" target="_blank" rel="noopener noreferrer" className="bg-[#25D366] p-1.5 rounded-lg cursor-pointer hover:scale-110 transition-all shadow-md">
                 <FaWhatsapp size={18} fill="white" strokeWidth={0} />
               </a>

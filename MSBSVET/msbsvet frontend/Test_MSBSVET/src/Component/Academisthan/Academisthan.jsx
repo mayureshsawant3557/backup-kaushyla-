@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import agent from "../../lib/api/agent";
 import { GetByCandidateIDCourseMappings } from "../../Endpoints_All/Candidate/academisthan";
 import {useAuth} from "../../Hooks/AuthContext"
-const CERTIFICATE_PAGE = "/React/candidate/AcademisthanCertificate";
+const CERTIFICATE_PAGE = "/candidate/AcademisthanCertificate";
 
 
 const Academisthan = () => {

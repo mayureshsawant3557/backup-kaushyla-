@@ -609,7 +609,7 @@ body {
         IsapprovedPromoter: promoter.IsapprovedPromoter || "",
       };
 
-      const response = await agent.delete(Delete_PromoterStaffMappingDetails, {
+      const response = await agent.post(Delete_PromoterStaffMappingDetails, {
         data: payload,
       });
 
@@ -889,7 +889,7 @@ body {
     const staffID = applicationId?.slice(-6); // last 6 digits
     const userLoginID = applicationId;
 
-    const url = `/react/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${userLoginID}`;
+    const url = `/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${userLoginID}`;
 
     window.open(
       url,

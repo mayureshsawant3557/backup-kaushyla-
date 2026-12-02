@@ -23,7 +23,7 @@ const StepCardsGrid = ({ title, steps = [] }) => {
                 : "";
 
             window.open(
-                `/React/InspectionApplication${query}`,
+                `/InspectionApplication${query}`,
                 "InspectionApplication",
                 "width=1000,height=750,left=150,top=50,resizable=yes,scrollbars=yes"
             );
@@ -35,7 +35,7 @@ const StepCardsGrid = ({ title, steps = [] }) => {
                 : "";
 
             window.open(
-                `/React/LOIApplicationPrintForm${query}`,
+                `/LOIApplicationPrintForm${query}`,
                 "LOIApplication",
                 "width=1000,height=700,top=50,left=100,resizable=yes,scrollbars=yes"
             );
@@ -48,7 +48,7 @@ const StepCardsGrid = ({ title, steps = [] }) => {
                 : "";
 
             window.open(
-                `/React/PrintLOI${query}`,
+                `/PrintLOI${query}`,
                 "PrintLOI",
                 "width=1000,height=700,top=50,left=100,resizable=yes,scrollbars=yes"
             );

@@ -23,6 +23,12 @@ namespace Portal.Business.Interface.Administration
         List<ManageContactUsEntity> GetManageContactUs();
         DataTable GetCandidatePhotoDetails(string ProfileId);
         string UpdateFixedOrientationIssueImage(CandidateUpdatedImageEntity entity);
+
+        string UpdatePageActivityAccessDates(Int32 UserID, DateTime? StartDate, DateTime? EndDate, string PageCode, string PageName);
+
+        DataTable GetEligibleUser(Int32 PageID );
+
+
     }
 }
 

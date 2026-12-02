@@ -637,16 +637,19 @@ const FilteredTableComponent = ({
       {/*change */}
       {!loading && (
         <div className="border border-gray-200 rounded-lg  shadow-sm">
-                  <div className="overflow-auto" style={{
-                      maxHeight: maxHeight,
-                      overflowX: "auto",
-                      overflowY: "auto",
-                  }}>
+          <div
+            className="overflow-auto"
+            style={{
+              maxHeight: maxHeight,
+              overflowX: "auto",
+              overflowY: "auto",
+            }}
+          >
             <table
               ref={tableRef}
               id={tableId}
               className="min-w-full border-collapse text-sm"
-              style={{ tableLayout: "fixed", minWidth: minTableWidth, }}
+              style={{ tableLayout: "fixed", minWidth: minTableWidth }}
             >
               <thead
                 className={`${color} ${stickyHeader ? "sticky top-0 z-5" : ""}`}
@@ -688,9 +691,9 @@ const FilteredTableComponent = ({
                   {columns.map((column) => (
                     <th
                       key={column.key}
-                      className={`border-b border-gray-300/30 px-2 py-2 text-white font-semibold ${
-                        column.headerClassName || "text-center"
-                      } relative`}
+                      className={`border-b border-gray-300/30 px-2 py-2 ${
+                        column.headerTextClass || "text-white"
+                      } font-semibold ${column.headerClassName || "text-center"} relative`}
                       style={{ width: column.width || "auto" }}
                     >
                       <div className="flex items-center justify-between gap-1">

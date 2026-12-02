@@ -395,7 +395,7 @@ const LOIGeneration = () => {
     const left = (window.screen.width - popupWidth) / 2;
     const top = (window.screen.height - popupHeight) / 2;
     window.open(
-      `${window.location.origin}/React/PrintLOI?P1=${instituteID}&P2=${userInfo?.UserLoginID || ""}`,
+      `${window.location.origin}/PrintLOI?P1=${instituteID}&P2=${userInfo?.UserLoginID || ""}`,
       "LetterOfIntent",
       `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`,
     );
@@ -458,7 +458,7 @@ const LOIGeneration = () => {
     const left = (window.screen.width - popupWidth) / 2;
     const top = (window.screen.height - popupHeight) / 2;
     window.open(
-      `${window.location.origin}/React/LOIApplicationPrintForm?P1=${instituteID}&P2=${hashid}`,
+      `${window.location.origin}/LOIApplicationPrintForm?P1=${instituteID}&P2=${hashid}`,
       "LOIApplicationPrintForm",
       `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`,
     );

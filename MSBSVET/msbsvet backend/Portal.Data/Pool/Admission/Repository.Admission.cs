@@ -100,9 +100,21 @@ namespace Portal.Data
 
 			return _dbAccess.ExecuteScalar("Admission_GetAdmissionDetails", param).ToString();
 		}
-		public DataSet GetAdmissionSummary(Int64 CandidateID, Int64 ApplicationID, Int64 CourseID, Int64 CollegeID, Int16 RoundID, string UserLoginID, string ReportingStatus, string Flag)
+		public DataSet GetAdmissionSummary(Int64 CandidateID, Int64 ApplicationID, Int64 CourseID, Int64 CollegeID, Int16 RoundID, string UserLoginID, string ReportingStatus, string Flag, string CreatedByIPAddress)
 		{
-			var param = new Dictionary<string, object>();
+
+            //var batchParam = new Dictionary<string, object>();
+
+            //batchParam.Add("@CollegeID", CollegeID);
+            //batchParam.Add("@CreatedByIPAddress", CreatedByIPAddress);
+
+            //_dbAccess.ExecuteNonQuery(
+            //    "Institute_CreateAdmissionBatches",
+            //    batchParam
+            //);
+
+
+            var param = new Dictionary<string, object>();
 
 			param.Add("@CandidateID", CandidateID);
 			param.Add("@ApplicationID", ApplicationID);
@@ -112,8 +124,11 @@ namespace Portal.Data
 			param.Add("@UserLoginID", UserLoginID);
 			param.Add("@ReportingStatus", ReportingStatus);
 			param.Add("@Flag", Flag);
+			
 
-			return _dbAccess.GetDataSet("Admission_GetAdmissionSummary", param);
+            
+
+            return _dbAccess.GetDataSet("Admission_GetAdmissionSummary", param);
 		}
 		public string ConfirmAdmission(Int64 CandidateID, Int64 ApplicationID, Int64 CourseID, Int64 CollegeID, Int16 RoundID, string xmldoc, string AdmissionComments, string ReportedBy, string ReportedByIPAddress, double CourseFee, double CourseFeePay, DateTime StartCourseDate, Int16 UnitNo, Int16 ShiftID, Int64 BatchID)
 		{
@@ -643,6 +658,29 @@ namespace Portal.Data
             var param = new Dictionary<string, object>
             { {"@CandidateID", candidateID} };
             return _dbAccess.GetDataTable("sp_BCLSCourseMapping_GetByCandidateID", param);
+        }
+
+        public string InstituteCreateAdmissionBatches(Int64 CollegeID, string CreatedByIPAddress)
+        {
+			var batchParam = new Dictionary<string, object>();
+
+			batchParam.Add("@CollegeID", CollegeID);
+			batchParam.Add("@CreatedByIPAddress", CreatedByIPAddress);
+
+            //_dbAccess.ExecuteNonQuery(
+            //	"Institute_CreateAdmissionBatches",
+            //	batchParam
+            //);
+
+            return Convert.ToString(_dbAccess.ExecuteScalar("Institute_CreateAdmissionBatches", batchParam));
+
+
+        }
+        public bool IsLastDateOfAdmissionApprovalOver(Int32 UserTypeID)
+        {
+            var param = new Dictionary<string, object>();
+            param.Add("@UserTypeID", UserTypeID);
+            return Convert.ToBoolean(_dbAccess.ExecuteScalar("Admission_IsLastDateOfAdmissionApprovalOver", param));
         }
 
     }

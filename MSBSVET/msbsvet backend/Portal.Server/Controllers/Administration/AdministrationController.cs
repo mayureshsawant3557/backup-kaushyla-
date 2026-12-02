@@ -207,6 +207,43 @@ namespace Portal.API.Controllers
             //var responseData = new { Message = "Candidate details saved successfully.", CandidateID = result };
             return Ok(ApiResponse<object>.SuccessResponse(result, "Candidate details saved successfully.", 200));
         }
+
+        [HttpPost("UpdatePageActivityDates")]
+        public IActionResult UpdatePageActivityAccessDates([FromBody] UpdatePageActivityRequest request)
+        {
+            try
+            {
+                var result = _administration.UpdatePageActivityAccessDates(
+                    request.UserID,
+                    request.StartDate,
+                    request.EndDate,
+                    request.PageCode,
+                    request.PageName
+
+
+                );
+                return Ok(new { message = result });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpGet("GetEligibleUser")]
+        public IActionResult GetEligibleUser(int PageID)
+        {
+            try
+            {
+                var result = _administration.GetEligibleUser(PageID);
+                var serializableData = BaseWorker.ConvertDataTableToList(result);
+                return Ok(serializableData);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
     }
 
     // Request DTOs
@@ -220,6 +257,16 @@ namespace Portal.API.Controllers
         public DateTime? ImplementationDate { get; set; }
         public string UserLoginID { get; set; }
         public string IpAddress { get; set; }
+    }
+    public class UpdatePageActivityRequest
+    {
+        public int UserID { get; set; }
+        
+        public DateTime? StartDate { get; set; }
+        public DateTime? EndDate { get; set; }
+
+        public string PageCode { get; set; }
+        public string PageName { get; set; }
     }
 
     public class UpdateEvaluationMarksUnlockRequest

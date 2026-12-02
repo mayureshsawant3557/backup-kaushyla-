@@ -26,5 +26,3 @@ export const GetInstituteCodeDetails = `${baseURL}/api/InstituteBase/GetInstitut
 
 
 export const GetInstituteRenewalDetails = `${baseURL}/api/InstituteBase/GetInstituteRenewalDetails`;
-
-

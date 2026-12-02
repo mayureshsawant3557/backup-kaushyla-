@@ -7,12 +7,12 @@ import ReactDOM from 'react-dom/client';
 import PrintAdmissionCancellationLetter from '../SuperAdmin/Reports/PrintAdmissionCancellationLetter';
 import { admissionApplicationStatus } from '../../Endpoints_All/Admission/admission';
 import { getDeviceIP } from '../../utils/CommonHelper';
-import {useAuth} from "../../Hooks/AuthContext"
+import { useAuth } from "../../Hooks/AuthContext"
 
 const CancelAdmissionDetails = () => {
     const { state } = useLocation();
     const navigate = useNavigate();
-    const {userInfo} = useAuth();
+    const { userInfo } = useAuth();
     const user = userInfo;
 
     const [data, setData] = useState(null);
@@ -25,7 +25,7 @@ const CancelAdmissionDetails = () => {
     const [totalCourseFees, setTotalCourseFees] = useState('');
     const [amountPaid, setAmountPaid] = useState('');
     const [refundFee, setRefundFee] = useState('');
-     const [ipAddress, setIpAddress] = useState("0.0.0.0");
+    const [ipAddress, setIpAddress] = useState("0.0.0.0");
 
     // Cancellation details
     const [cancellationReason, setCancellationReason] = useState('');
@@ -39,13 +39,13 @@ const CancelAdmissionDetails = () => {
     }, []);
 
 
- const fetchIP = async () => {
+    const fetchIP = async () => {
         try {
             const ip = await getDeviceIP();
             setIpAddress(ip);
         } catch (err) {
         }
-        };
+    };
     const fetchAdmissionSummary = async () => {
         try {
             setLoading(true);
@@ -64,7 +64,8 @@ const CancelAdmissionDetails = () => {
                     roundID: state?.R1,
                     userLoginID: user?.UserLoginID,
                     reportingStatus: "Y",
-                    flag: "CancelAdmission"
+                    flag: "CancelAdmission",
+                    CreatedByIPAddress: ipAddress
                 }
             });
 
@@ -100,57 +101,57 @@ const CancelAdmissionDetails = () => {
             }
 
         } catch (error) {
-          const statusMessage = await getAdmissionStatusMessage(
-    state?.ApplicationIDDisplay || state?.P1
-);
+            const statusMessage = await getAdmissionStatusMessage(
+                state?.ApplicationIDDisplay || state?.P1
+            );
 
-setErrorMessage(statusMessage);
+            setErrorMessage(statusMessage);
         } finally {
             setLoading(false);
         }
     };
     const getApplicationID = async (applicationDisplayID) => {
-    try {
-        const response = await agent.get(
-            getApplicationIDByApplicationIDDisplay,
-            {
-                params: {
-                    ApplicationIDDisplay: applicationDisplayID
+        try {
+            const response = await agent.get(
+                getApplicationIDByApplicationIDDisplay,
+                {
+                    params: {
+                        ApplicationIDDisplay: applicationDisplayID
+                    }
                 }
-            }
-        );
+            );
 
-        return response.data?.Data || 0;
-    } catch (error) {
-        return 0;
-    }
-};
+            return response.data?.Data || 0;
+        } catch (error) {
+            return 0;
+        }
+    };
 
-const getAdmissionStatusMessage = async (applicationDisplayID) => {
-    try {
-        const applicationID = await getApplicationID(
-            applicationDisplayID
-        );
+    const getAdmissionStatusMessage = async (applicationDisplayID) => {
+        try {
+            const applicationID = await getApplicationID(
+                applicationDisplayID
+            );
 
-        if (!applicationID) return "";
+            if (!applicationID) return "";
 
-        const response = await agent.get(
-            admissionApplicationStatus,
-            {
-                params: {
-                    ApplicationID: applicationID,
-                    CollegeID: state?.C2,
-                    UserTypeID: userInfo?.UserTypeID
+            const response = await agent.get(
+                admissionApplicationStatus,
+                {
+                    params: {
+                        ApplicationID: applicationID,
+                        CollegeID: state?.C2,
+                        UserTypeID: userInfo?.UserTypeID
+                    }
                 }
-            }
-        );
+            );
 
 
-        return response.data || "";
-    } catch (error) {
-        return "";
-    }
-};
+            return response.data || "";
+        } catch (error) {
+            return "";
+        }
+    };
 
     const fetchCourseDetails = async (courseId) => {
         try {
@@ -178,12 +179,25 @@ const getAdmissionStatusMessage = async (applicationDisplayID) => {
         }
     };
 
+    const hasDocumentUrl = (url) => {
+        const normalizedUrl = String(url ?? '').trim().toUpperCase();
+
+        return normalizedUrl !== '' &&
+            normalizedUrl !== 'N/A' &&
+            normalizedUrl !== 'NA' &&
+            normalizedUrl !== 'NULL' &&
+            normalizedUrl !== 'UNDEFINED';
+    };
+
     const buildDocumentsXML = () => {
         let xmlString = "<DocumentList>";
 
-        const documentsWithUrl = data?.ListRequiredDocumentSummary?.filter(doc => doc.DocumentUrl && doc.DocumentUrl.trim().length > 0) || [];
-
-        documentsWithUrl.forEach((doc) => {
+        const compulsoryDocs =
+            data?.ListRequiredDocumentSummary?.filter(
+                doc => doc.IsDocumentCompulsory &&
+                    hasDocumentUrl(doc.DocumentUrl)
+            ) || [];
+        compulsoryDocs.forEach((doc) => {
             const documentReturnStatusValue = documentReturnStatus[doc.DocumentID] || "N";
 
             xmlString += `<Document>
@@ -351,92 +365,93 @@ const getAdmissionStatusMessage = async (applicationDisplayID) => {
     };
 
     const fetchCancellationSummaryForPrint = async () => {
-    try {
-        const candidateRes = await agent.get(
-            `${GetCandidateIDByApplicationID}?applicationID=${state?.P1}`
-        );
-        const candidateID = candidateRes.data?.Data;
+        try {
+            const candidateRes = await agent.get(
+                `${GetCandidateIDByApplicationID}?applicationID=${state?.P1}`
+            );
+            const candidateID = candidateRes.data?.Data;
 
-        const response = await agent.get("/api/Admission/admission-summary", {
-            params: {
-                candidateID,
-                applicationID: state?.P1,
-                courseID: state?.C1,
-                collegeID: state?.C2,
-                roundID: state?.R1,
-                userLoginID: user?.UserLoginID,
-                reportingStatus: "C",
-                flag: "CancelAdmission"
+            const response = await agent.get("/api/Admission/admission-summary", {
+                params: {
+                    candidateID,
+                    applicationID: state?.P1,
+                    courseID: state?.C1,
+                    collegeID: state?.C2,
+                    roundID: state?.R1,
+                    userLoginID: user?.UserLoginID,
+                    reportingStatus: "C",
+                    flag: "CancelAdmission",
+                    CreatedByIPAddress: ipAddress
+                }
+            });
+
+            const summaryData = response.data?.Data || response.data;
+
+            if (summaryData) {
+                const primaryData = summaryData.CandidatePrimarySummary || {};
+                const allotmentData = summaryData.AllotmentSummary || {};
+                const courseId = allotmentData.CourseID || state?.C1;
+                const courseDetailsData = await fetchCourseDetailsForPrint(courseId);
+                const documentsData = summaryData.ListRequiredDocumentSummary || [];
+
+                return {
+                    // Basic candidate info
+                    applicationId: primaryData.ApplicationID || "",
+                    itiRegistrationNo: primaryData.ITIRegistrationNo || "",
+                    candidateName: [primaryData.FirstName, primaryData.MiddleName, primaryData.LastName].filter(Boolean).join(" "),
+                    gender: primaryData.Gender || "",
+                    dob: primaryData.DOB || "",
+                    aadhaarNo: primaryData.AadhaarNo || "",
+                    mobileNo: primaryData.MobileNo || "",
+                    altMobileNo: primaryData.AltMobileNo || "",
+                    email: primaryData.EMailID || "",
+                    photoPath: primaryData.PhotoFilePath || "",
+                    signaturePath: primaryData.SignFilePath || "",
+
+                    // Admission Confirmation Date & Time (from ReportedDateTime)
+                    admissionConfirmationDateTime: allotmentData.ReportedDateTime || "",
+
+                    // Institute and Course Details
+                    instituteCode: allotmentData.AllottedChoiceCode || "",
+                    instituteName: allotmentData.AllottedCollege || "",
+                    courseName: courseDetailsData?.Course || "",
+                    courseCode: courseDetailsData?.CourseCode || "",
+                    courseApprovedBy: courseDetailsData?.CourseApprover || "",
+                    sector: courseDetailsData?.Sector || "",
+                    subSector: courseDetailsData?.SubSector || "",
+                    courseType: courseDetailsData?.CourseType || "",
+                    fullTimePartTime: courseDetailsData?.FullTimePartTime || "",
+                    duration: courseDetailsData?.Duration && courseDetailsData?.DurationUnit
+                        ? `${courseDetailsData.Duration} ${courseDetailsData.DurationUnit}` : "",
+
+                    // Cancellation Details
+                    cancellationDateTime: allotmentData.CancelledDateTime || new Date().toLocaleString(),
+                    cancellationComments: cancellationReason || "", // This is the Remark field
+
+                    // Fee details
+                    courseFee: totalCourseFees,
+                    paidCourseFee: amountPaid,
+                    refundAmount: refundFee,
+
+                    // Documents with proper status formatting
+                    documents: documentsData.map(doc => ({
+                        documentName: doc.DocumentName,
+                        verificationStatus: doc.InstituteVerificationStatus || "N",
+                        originalSubmitted: doc.IsOrignalDocumentSubmitted || "N",
+                        originalReturned: documentReturnStatus[doc.DocumentID] || "N"
+                    })),
+
+                    // Print metadata
+                    printedBy: user?.UserName || user?.UserLoginID || "",
+                    cancelledBy: "Student"
+                };
             }
-        });
 
-        const summaryData = response.data?.Data || response.data;
-
-        if (summaryData) {
-            const primaryData = summaryData.CandidatePrimarySummary || {};
-            const allotmentData = summaryData.AllotmentSummary || {};
-            const courseId = allotmentData.CourseID || state?.C1;
-            const courseDetailsData = await fetchCourseDetailsForPrint(courseId);
-            const documentsData = summaryData.ListRequiredDocumentSummary || [];
-
-            return {
-                // Basic candidate info
-                applicationId: primaryData.ApplicationID || "",
-                itiRegistrationNo: primaryData.ITIRegistrationNo || "",
-                candidateName: [primaryData.FirstName, primaryData.MiddleName, primaryData.LastName].filter(Boolean).join(" "),
-                gender: primaryData.Gender || "",
-                dob: primaryData.DOB || "",
-                aadhaarNo: primaryData.AadhaarNo || "",
-                mobileNo: primaryData.MobileNo || "",
-                altMobileNo: primaryData.AltMobileNo || "",
-                email: primaryData.EMailID || "",
-                photoPath: primaryData.PhotoFilePath || "",
-                signaturePath: primaryData.SignFilePath || "",
-
-                // Admission Confirmation Date & Time (from ReportedDateTime)
-                admissionConfirmationDateTime: allotmentData.ReportedDateTime || "",
-
-                // Institute and Course Details
-                instituteCode: allotmentData.AllottedChoiceCode || "",
-                instituteName: allotmentData.AllottedCollege || "",
-                courseName: courseDetailsData?.Course || "",
-                courseCode: courseDetailsData?.CourseCode || "",
-                courseApprovedBy: courseDetailsData?.CourseApprover || "",
-                sector: courseDetailsData?.Sector || "",
-                subSector: courseDetailsData?.SubSector || "",
-                courseType: courseDetailsData?.CourseType || "",
-                fullTimePartTime: courseDetailsData?.FullTimePartTime || "",
-                duration: courseDetailsData?.Duration && courseDetailsData?.DurationUnit
-                    ? `${courseDetailsData.Duration} ${courseDetailsData.DurationUnit}` : "",
-
-                // Cancellation Details
-                cancellationDateTime: allotmentData.CancelledDateTime || new Date().toLocaleString(),
-                cancellationComments: cancellationReason || "", // This is the Remark field
-
-                // Fee details
-                courseFee: totalCourseFees,
-                paidCourseFee: amountPaid,
-                refundAmount: refundFee,
-
-                // Documents with proper status formatting
-                documents: documentsData.map(doc => ({
-                    documentName: doc.DocumentName,
-                    verificationStatus: doc.InstituteVerificationStatus || "N",
-                    originalSubmitted: doc.IsOrignalDocumentSubmitted || "N",
-                    originalReturned: documentReturnStatus[doc.DocumentID] || "N"
-                })),
-
-                // Print metadata
-                printedBy: user?.UserName || user?.UserLoginID || "",
-                cancelledBy: "Student"
-            };
+            return null;
+        } catch (error) {
+            return null;
         }
-
-        return null;
-    } catch (error) {
-        return null;
-    }
-};
+    };
 
     const getCancellationPrintHTML = async (printData) => {
         // Double-check that printData is not null or empty
@@ -618,7 +633,7 @@ const getAdmissionStatusMessage = async (applicationDisplayID) => {
                     icon: 'success',
                     title: 'Success!',
                     text: 'Admission cancelled successfully!',
-                     timer: 1500,
+                    timer: 1500,
                     confirmButtonText: 'OK',
                     confirmButtonColor: '#28a745',
                     showConfirmButton: true,
@@ -694,34 +709,34 @@ const getAdmissionStatusMessage = async (applicationDisplayID) => {
         );
     }
 
-   if (!data) {
-    return (
-        <div className="container-fluid px-4 py-3">
-         {errorMessage?.trim() && (
-        <div
-            className="mx-auto mb-4"
-            style={{
-                maxWidth: "900px",
-                backgroundColor: "#fff5f5",
-                border: "1px solid #fecaca",
-                color: "#b91c1c",
-                padding: "12px 16px",
-                borderRadius: "8px"
-            }}
-        >
-            {errorMessage}
-        </div>
-    )}
-        </div>
-    );
-}
+    if (!data) {
+        return (
+            <div className="container-fluid px-4 py-3">
+                {errorMessage?.trim() && (
+                    <div
+                        className="mx-auto mb-4"
+                        style={{
+                            maxWidth: "900px",
+                            backgroundColor: "#fff5f5",
+                            border: "1px solid #fecaca",
+                            color: "#b91c1c",
+                            padding: "12px 16px",
+                            borderRadius: "8px"
+                        }}
+                    >
+                        {errorMessage}
+                    </div>
+                )}
+            </div>
+        );
+    }
 
     return (
         <div className="container-fluid px-4 py-3">
             <div
                 style={{
                     backgroundColor: "#f8f9fa",
-                    
+
                     border: "1px solid #dee2e6",
                     borderRadius: "10px",
                     padding: "25px",
@@ -733,21 +748,21 @@ const getAdmissionStatusMessage = async (applicationDisplayID) => {
 
             >
 
-                <div
-                    style={{
-                        position: "absolute",
-                        top: "-11px",
-                        left: "20px",
-                        backgroundColor: "#6c757d",
-                        color: "#fff",
-                        padding: "6px 16px",
-                        borderRadius: "6px",
-                        fontSize: "18px",
-                        fontWeight: "500",
-                        boxShadow: "0 4px 7px rgba(0,0,0,0.2)"
-                    }}
-                >
-                    Cancel Admission
+               <div
+                        style={{
+                            position: "absolute",
+                            top: "-23px",
+                            left: "20px",
+                            backgroundColor: "#002060",
+                            color: "#fff",
+                            padding: "6px 16px",
+                            borderRadius: "6px",
+                            fontSize: "18px",
+                            fontWeight: "500",
+                            boxShadow: "0 4px 7px rgba(0,0,0,0.2)"
+                        }}
+                    >
+                     ☰ Cancel Admission
                 </div>
 
                 {/* Profile Strip */}
@@ -1217,38 +1232,56 @@ const getAdmissionStatusMessage = async (applicationDisplayID) => {
                                                     {doc.IsDocumentCompulsory && <span style={{ color: '#dc3545', fontWeight: 'bold', marginRight: '6px' }}>*</span>}
                                                     {doc.DocumentName || '-'}
                                                 </td>
+
                                                 <td style={{ padding: '10px', border: '1px solid #dee2e6', textAlign: 'center' }}>
-                                                    {doc.DocumentUrl ? (
-                                                        <button onClick={() => window.open(doc.DocumentUrl, '_blank')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '28px', padding: '0', lineHeight: '1' }} title="View Document">📄</button>
-                                                    ) : (
+                                                    {String(doc.DocumentUrl ?? '').trim().toUpperCase() === 'N/A' ||
+                                                        String(doc.DocumentUrl ?? '').trim().toUpperCase() === 'NA' ||
+                                                        String(doc.DocumentUrl ?? '').trim() === '' ? (
                                                         <span style={{ color: '#6c757d', fontSize: '12px' }}>No File</span>
+                                                    ) : (
+                                                        <button
+                                                            onClick={() => window.open(doc.DocumentUrl, '_blank')}
+                                                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '28px', padding: '0', lineHeight: '1' }}
+                                                            title="View Document"
+                                                        >
+                                                            📄
+                                                        </button>
                                                     )}
                                                 </td>
+
                                                 <td style={{ padding: '10px', border: '1px solid #dee2e6', textAlign: 'center' }}>
-                                                    {doc.DocumentUrl ? (
-                                                        doc.InstituteVerificationStatus === 'Y' ? 'Verified' : (doc.InstituteVerificationStatus === 'N' ? 'Not Verified' : '-')
+                                                    {hasDocumentUrl(doc.DocumentUrl) ? (
+                                                        doc.InstituteVerificationStatus === 'Y'
+                                                            ? 'Verified'
+                                                            : doc.InstituteVerificationStatus === 'N'
+                                                                ? 'Not Verified'
+                                                                : '-'
                                                     ) : (
                                                         <span style={{ color: '#6c757d' }}>Not Applicable</span>
                                                     )}
                                                 </td>
                                                 <td style={{ padding: '10px', border: '1px solid #dee2e6', textAlign: 'center' }}>
-                                                    {doc.DocumentUrl && doc.IsDocumentCompulsory ? (
-                                                        doc.IsOrignalDocumentSubmitted === 'Y' ? 'Yes' : (doc.IsOrignalDocumentSubmitted === 'N' ? 'No' : '-')
+                                                    {hasDocumentUrl(doc.DocumentUrl) && doc.IsDocumentCompulsory ? (
+                                                        doc.IsOrignalDocumentSubmitted === 'Y'
+                                                            ? 'Yes'
+                                                            : doc.IsOrignalDocumentSubmitted === 'N'
+                                                                ? 'No'
+                                                                : '-'
                                                     ) : (
                                                         <span style={{ color: '#6c757d' }}>Not Applicable</span>
                                                     )}
                                                 </td>
                                                 <td style={{ padding: '10px', border: '1px solid #dee2e6', textAlign: 'center' }}>
-                                                    {doc.DocumentUrl && doc.IsDocumentCompulsory ? (
+                                                    {hasDocumentUrl(doc.DocumentUrl) && doc.IsDocumentCompulsory ? (
                                                         <select
                                                             className="form-select form-select-sm"
                                                             style={{ fontSize: '13px', width: '100%' }}
                                                             value={documentReturnStatus[doc.DocumentID] || '-1'}
                                                             onChange={(e) => {
-                                                                setDocumentReturnStatus({
-                                                                    ...documentReturnStatus,
+                                                                setDocumentReturnStatus(prev => ({
+                                                                    ...prev,
                                                                     [doc.DocumentID]: e.target.value
-                                                                });
+                                                                }));
                                                             }}
                                                         >
                                                             <option value="-1">Select</option>

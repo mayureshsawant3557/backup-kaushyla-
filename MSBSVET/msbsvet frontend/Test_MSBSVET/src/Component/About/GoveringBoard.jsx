@@ -47,7 +47,7 @@
 //                     <FaArrowUp className="mr-2 text-white" /> {/* Icon for Governing Board */}
 //                     Governing Board
 //                 </legend>
-                
+
 //                 <div className="overflow-x-auto">
 //                     <table className="min-w-full table-auto border-collapse">
 //                         <thead>
@@ -250,6 +250,32 @@ const GoverningBoard = () => {
 
     return (
         <div className="w-full p-6 relative print:static" id="print-area">
+            <style>
+                {`
+                @media print {
+                    body * {
+                        visibility: hidden;
+                    }
+
+                    #print-area,
+                    #print-area * {
+                        visibility: visible;
+                    }
+
+                    #print-area {
+                        position: absolute;
+                        left: 0;
+                        top: 0;
+                        width: 100%;
+                    }
+
+                    button,
+                    .print\\:hidden {
+                        display: none !important;
+                    }
+                }
+            `}
+            </style>
             <div className="flex justify-end mb-2 print:hidden">
                 <button
                     type="button"
@@ -265,7 +291,7 @@ const GoverningBoard = () => {
                     <FaArrowUp className="mr-2 text-white" />
                     {t("Governing Board")}
                 </legend>
-                
+
                 <div className="overflow-x-auto">
                     <table className="min-w-full table-auto border-collapse">
                         <thead>

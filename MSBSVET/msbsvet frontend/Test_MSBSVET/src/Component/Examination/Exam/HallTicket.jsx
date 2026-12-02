@@ -1,260 +1,194 @@
-﻿// //import React, { useState, useEffect } from 'react';
-// //import { Search, FileDown, FileSpreadsheet } from 'lucide-react';
-// //import { GetInstituteIDByInstituteCode, batchesforhallticket } from '../../../Endpoints_All/Examination/Exam';
+﻿import React, { useState, useEffect, useContext } from "react";
+import { Link } from "react-router-dom";
+import {
+  GetInstituteIDByInstituteCode,
+  batchesforhallticket,
+} from "../../../Endpoints_All/Examination/Exam";
+import { useAuth } from "../../../Hooks/AuthContext";
+import agent from "../../../lib/api/agent";
+import FilteredTableComponent from "../../../Component/formcomponent/FilteredTableComponent";
+import { ThemeContext } from "../../../Component/Context/ThemeContext";
+// TODO: adjust this path to wherever SwalHelper lives in your project
+import { SwalHelper } from "../../../utils/swalHelper";
 
+// TODO: set this to your React route for the hall-ticket batch details page
+const BATCH_DETAILS_ROUTE = "/Exam/HallTicketBatchDetails";
 
-// //const HallTicket = () => {
-// //    const [batches, setBatches] = useState([]);
-// //    const [filteredBatches, setFilteredBatches] = useState([]);
-// //    const [loading, setLoading] = useState(true);
-// //    const [error, setError] = useState(null);
-// //    const [searchTerm, setSearchTerm] = useState('');
+const columns = [
+  {
+    key: "SrNo",
+    header: "Sr. No.",
+    width: "80px",
+    sortable: false,
+    excludeFromExport: true,
+    className: "text-center",
+  },
+  {
+    key: "BatchID",
+    header: "Batch ID",
+    width: "170px",
+    className: "text-center",
+  },
+  {
+    key: "CourseName",
+    header: "Course Name",
+    className: "text-left",
+    headerClassName: "text-left",
+  },
+  {
+    key: "ExamType",
+    header: "Exam Type",
+    width: "140px",
+    className: "text-center",
+  },
+  {
+    key: "BatchStartDate",
+    header: "Batch Start Date",
+    width: "150px",
+    className: "text-center",
+  },
+  {
+    key: "BatchEndDate",
+    header: "Batch End Date",
+    width: "150px",
+    className: "text-center",
+  },
+  {
+    key: "Admitted",
+    header: "Admitted",
+    width: "100px",
+    className: "text-center",
+  },
+  {
+    key: "Approved",
+    header: "Approved",
+    width: "100px",
+    className: "text-center",
+  },
+  {
+    key: "Examinee",
+    header: "Examinee",
+    width: "100px",
+    className: "text-center",
+  },
+  {
+    key: "BatchStatusName",
+    header: "Batch Status",
+    width: "150px",
+    className: "text-center",
+  },
+];
 
-// //    useEffect(() => {
-// //        fetchBatches();
-// //    }, []);
+// BatchID may arrive as an HTML anchor string (<a ...>1159947411001</a>).
+// Keep a plain number for the link, search, filter and export.
+const stripHtml = (html) =>
+  String(html ?? "")
+    .replace(/<[^>]*>/g, "")
+    .trim();
 
-// //    useEffect(() => {
-// //        if (searchTerm.trim() === '') {
-// //            setFilteredBatches(batches);
-// //        } else {
-// //            const filtered = batches.filter(batch =>
-// //                batch.BatchID?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-// //                batch.CourseName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-// //                batch.ExamType?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-// //                batch.BatchStatusName?.toLowerCase().includes(searchTerm.toLowerCase())
-// //            );
-// //            setFilteredBatches(filtered);
-// //        }
-// //    }, [searchTerm, batches]);
+const HallTicket = () => {
+  const [batches, setBatches] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const { userInfo } = useAuth();
+  const { color } = useContext(ThemeContext);
 
-// //    const fetchBatches = async () => {
-// //        try {
-// //            setLoading(true);
-// //            setError(null);
+  useEffect(() => {
+    if (userInfo?.UserLoginID) fetchBatches();
+  }, [userInfo?.UserLoginID]);
 
-// //            // Get user login ID from session storage
-// //            const userInfoAll = JSON.parse(sessionStorage.getItem("userInfoAll"));
-// //            const userLoginID = userInfoAll?.UserLoginID;
+  const fetchBatches = async () => {
+    try {
+      setLoading(true);
 
-// //            if (!userLoginID) {
-// //                throw new Error("User login ID not found in session storage");
-// //            }
+      const userLoginID = userInfo?.UserLoginID;
+      if (!userLoginID) {
+        throw new Error("User login ID not found in session storage");
+      }
 
-// //            // First API call to get Institute ID
-// //            const instituteResponse = await fetch(
-// //                `${GetInstituteIDByInstituteCode}?InstituteCode=${userLoginID}`
-// //            );
+      // 1) Get Institute ID
+      const instituteResponse = await agent.get(
+        `${GetInstituteIDByInstituteCode}?InstituteCode=${userLoginID}`,
+      );
+      const instituteData = instituteResponse.data;
 
-// //            if (!instituteResponse.ok) {
-// //                throw new Error("Failed to fetch Institute ID");
-// //            }
+      if (instituteData?.Status !== "Success" || !instituteData?.Data) {
+        throw new Error(
+          instituteData?.Message || "Failed to retrieve Institute ID",
+        );
+      }
+      const instituteId = instituteData.Data;
 
-// //            const instituteData = await instituteResponse.json();
+      // 2) Get batches for hall ticket
+      const batchesResponse = await agent.get(
+        `${batchesforhallticket}?instituteId=${instituteId}`,
+      );
+      const batchesData = batchesResponse.data;
 
-// //            if (instituteData.Status !== "Success" || !instituteData.Data) {
-// //                throw new Error(instituteData.Message || "Failed to retrieve Institute ID");
-// //            }
+      if (
+        batchesData?.Status === "Success" &&
+        Array.isArray(batchesData.Data)
+      ) {
+        setBatches(
+          batchesData.Data.map((b) => ({
+            ...b,
+            BatchID: stripHtml(b.BatchID),
+          })),
+        );
+      } else {
+        setBatches([]);
+      }
+    } catch (err) {
+      SwalHelper.error("Error", err.response?.data?.Message || err.message);
+      setBatches([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-// //            const instituteId = instituteData.Data;
+  // Custom cell rendering (return undefined to fall back to the default)
+  const renderCell = (item, column) => {
+    if (column.key === "BatchID") {
+      return (
+        <Link
+          to={`${BATCH_DETAILS_ROUTE}?P1=${item.BatchID}`}
+          className="inline-block bg-cyan-500 text-white px-3 py-1 rounded text-xs font-medium hover:bg-cyan-600"
+        >
+          {item.BatchID}
+        </Link>
+      );
+    }
+    return undefined;
+  };
 
-// //            // Second API call to get batches for hall ticket
-// //            const batchesResponse = await fetch(
-// //                `${batchesforhallticket}?instituteId=${instituteId}`
-// //            );
-// //            if (!batchesResponse.ok) {
-// //                throw new Error("Failed to fetch batches");
-// //            }
+  return (
+    <div className="w-full p-4">
+      <fieldset className="rounded-lg border border-gray-300 bg-white shadow-lg">
+        <legend
+          className={`flex ${color} items-center gap-2 text-base font-semibold text-white border-2 border-gray-300 px-3 py-1.5 rounded-md ml-4`}
+        >
+          <span className="text-lg">☰</span>
+          <span>Hall Ticket</span>
+        </legend>
 
-// //            const batchesData = await batchesResponse.json();
+        <div className="px-4 pb-3 pt-3">
+          {/* Pass `batches` directly (a stable state reference). */}
+          <FilteredTableComponent
+            data={batches}
+            columns={columns}
+            loading={loading}
+            renderCell={renderCell}
+            filterColumns={["CourseName", "ExamType", "BatchStatusName"]}
+            exportFileName="hall_ticket"
+            emptyStateMessage="No Batches Available"
+            emptyStateSubMessage="There are no batches available for hall ticket generation at this time."
+          />
+        </div>
+      </fieldset>
+    </div>
+  );
+};
 
-// //            if (batchesData.Status === "Success" && Array.isArray(batchesData.Data)) {
-// //                setBatches(batchesData.Data);
-// //                setFilteredBatches(batchesData.Data);
-// //            } else {
-// //                setBatches([]);
-// //                setFilteredBatches([]);
-// //            }
-// //        } catch (err) {
-// //            setError(err.message);
-// //            setBatches([]);
-// //            setFilteredBatches([]);
-// //        } finally {
-// //            setLoading(false);
-// //        }
-// //    };
-
-// //    const exportToExcel = () => {
-// //        if (filteredBatches.length === 0) return;
-
-// //        const headers = ['Sr. No.', 'Batch ID', 'Course Name', 'Exam Type', 'Batch Start Date', 'Batch End Date', 'Admitted', 'Approved', 'Examinee', 'BatchStatusName'];
-// //        const rows = filteredBatches.map((batch, index) => [
-// //            index + 1,
-// //            batch.BatchID || '',
-// //            batch.CourseName || '',
-// //            batch.ExamType || '',
-// //            batch.BatchStartDate || '',
-// //            batch.BatchEndDate || '',
-// //            batch.Admitted || 0,
-// //            batch.Approved || 0,
-// //            batch.Examinee || 0,
-// //            batch.BatchStatusName || ''
-// //        ]);
-
-// //        const csvContent = [
-// //            headers.join(','),
-// //            ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
-// //        ].join('\n');
-
-// //        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-// //        const link = document.createElement('a');
-// //        link.href = URL.createObjectURL(blob);
-// //        link.download = 'hall_ticket.csv';
-// //        link.click();
-// //    };
-
-// //    const exportToPDF = () => {
-// //        alert('PDF export functionality would require a PDF library. For now, please use Excel export.');
-// //    };
-
-// //    if (loading) {
-// //        return (
-// //            <div className="min-h-screen bg-gray-50 p-6">
-// //                <div className="max-w-7xl mx-auto">
-// //                    <div className="flex items-center justify-center h-64">
-// //                        <div className="text-center">
-// //                            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-// //                            <p className="text-gray-600">Loading batches...</p>
-// //                        </div>
-// //                    </div>
-// //                </div>
-// //            </div>
-// //        );
-// //    }
-
-// //    if (error) {
-// //        return (
-// //            <div className="min-h-screen bg-gray-50 p-6">
-// //                <div className="max-w-7xl mx-auto">
-// //                    <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
-// //                        <p className="text-red-600 font-medium">Error: {error}</p>
-// //                        <button
-// //                            onClick={fetchBatches}
-// //                            className="mt-4 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
-// //                        >
-// //                            Retry
-// //                        </button>
-// //                    </div>
-// //                </div>
-// //            </div>
-// //        );
-// //    }
-
-// //    return (
-// //        <div className="min-h-screen bg-gray-50 p-6">
-// //            <div className="max-w-full mx-auto">
-// //                <fieldset className="border-2 border-gray-300 rounded p-4 bg-white shadow-sm">
-// //                    <legend className="px-4 py-2 bg-gray-500 text-white rounded text-sm font-medium flex items-center gap-2">
-// //                        <span className="text-base">☰</span>
-// //                        <span>Hall Ticket</span>
-// //                    </legend>
-
-// //                    {filteredBatches.length === 0 ? (
-// //                        <div className="p-12 text-center">
-// //                            <div className="text-gray-400 mb-4">
-// //                                <svg className="w-24 h-24 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-// //                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-// //                                </svg>
-// //                            </div>
-// //                            <h3 className="text-xl font-semibold text-gray-700 mb-2">No Batches Available</h3>
-// //                            <p className="text-gray-500">There are no batches available for hall ticket generation at this time.</p>
-// //                        </div>
-// //                    ) : (
-// //                        <div>
-// //                            <div className="flex items-center justify-between gap-4 mb-4">
-// //                                <div className="flex gap-2">
-// //                                    <button
-// //                                        onClick={exportToExcel}
-// //                                        className="px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded hover:bg-green-700"
-// //                                    >
-// //                                        Excel
-// //                                    </button>
-// //                                    <button
-// //                                        onClick={exportToPDF}
-// //                                        className="px-4 py-2 bg-cyan-400 text-white text-sm font-semibold rounded hover:bg-cyan-500"
-// //                                    >
-// //                                        PDF
-// //                                    </button>
-// //                                </div>
-
-// //                                <div className="flex items-center gap-2">
-// //                                    <label className="text-sm text-gray-700">Search:</label>
-// //                                    <input
-// //                                        type="text"
-// //                                        value={searchTerm}
-// //                                        onChange={(e) => setSearchTerm(e.target.value)}
-// //                                        className="border border-gray-300 rounded px-3 py-1 text-sm w-64 focus:outline-none focus:ring-1 focus:ring-gray-400"
-// //                                        placeholder=""
-// //                                    />
-// //                                </div>
-// //                            </div>
-
-// //                            <div className="border border-gray-300 rounded overflow-hidden">
-// //                                <div className="overflow-x-auto">
-// //                                    <table className="w-full border-collapse">
-// //                                        <thead>
-// //                                            <tr className="bg-white">
-// //                                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-b border-gray-300">Sr. No.</th>
-// //                                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-b border-gray-300">Batch ID</th>
-// //                                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-b border-gray-300">Course Name</th>
-// //                                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-b border-gray-300">Exam Type</th>
-// //                                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-b border-gray-300">Batch Start Date</th>
-// //                                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-b border-gray-300">Batch End Date</th>
-// //                                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-b border-gray-300">Admitted</th>
-// //                                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-b border-gray-300">Approved</th>
-// //                                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-b border-gray-300">Examinee</th>
-// //                                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 border-b border-gray-300">BatchStatusName</th>
-// //                                            </tr>
-// //                                        </thead>
-// //                                        <tbody className="bg-white">
-// //                                            {filteredBatches.map((batch, index) => (
-// //                                                <tr key={batch.BatchID || index} className="hover:bg-gray-50">
-// //                                                    <td className="px-4 py-3 text-sm text-gray-700 border-b border-gray-200">{index + 1}.</td>
-// //                                                    <td className="px-4 py-3 text-sm border-b border-gray-200">
-// //                                                        <span className="bg-cyan-400 text-white px-2 py-1 rounded text-xs font-medium inline-block">
-// //                                                            {batch.BatchID}
-// //                                                        </span>
-// //                                                    </td>
-// //                                                    <td className="px-4 py-3 text-sm text-gray-700 border-b border-gray-200">{batch.CourseName}</td>
-// //                                                    <td className="px-4 py-3 text-sm text-gray-700 border-b border-gray-200">{batch.ExamType}</td>
-// //                                                    <td className="px-4 py-3 text-sm text-gray-700 border-b border-gray-200">{batch.BatchStartDate}</td>
-// //                                                    <td className="px-4 py-3 text-sm text-gray-700 border-b border-gray-200">{batch.BatchEndDate}</td>
-// //                                                    <td className="px-4 py-3 text-sm text-gray-700 text-center border-b border-gray-200">{batch.Admitted}</td>
-// //                                                    <td className="px-4 py-3 text-sm text-gray-700 text-center border-b border-gray-200">{batch.Approved}</td>
-// //                                                    <td className="px-4 py-3 text-sm text-gray-700 text-center border-b border-gray-200">{batch.Examinee}</td>
-// //                                                    <td className="px-4 py-3 text-sm text-gray-700 border-b border-gray-200">{batch.BatchStatusName}</td>
-// //                                                </tr>
-// //                                            ))}
-// //                                        </tbody>
-// //                                    </table>
-// //                                </div>
-// //                            </div>
-
-// //                            <div className="mt-3 text-xs text-gray-600">
-// //                                Showing {filteredBatches.length} of {batches.length} batches
-// //                            </div>
-// //                        </div>
-// //                    )}
-// //                </fieldset>
-// //            </div>
-// //        </div>
-// //    );
-// //};
-
-// //export default HallTicket;
-
-
-
+export default HallTicket;
 
 // import React, { useEffect, useState } from 'react';
 // import agent from '../../../lib/api/agent';
@@ -420,9 +354,9 @@
 
 // export default ExamFees;
 
-import RedirectToOld from "../../formcomponent/RedirectToOld";
-const ExamFees = () =>{
-    return <RedirectToOld targetPath="/Exam/HallTicket.aspx" />;
-}
+// import RedirectToOld from "../../formcomponent/RedirectToOld";
+// const ExamFees = () =>{
+//     return <RedirectToOld targetPath="/Exam/HallTicket.aspx" />;
+// }
 
-export default ExamFees;
+// export default ExamFees;

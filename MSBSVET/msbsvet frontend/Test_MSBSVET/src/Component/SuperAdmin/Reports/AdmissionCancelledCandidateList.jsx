@@ -78,6 +78,7 @@ const AdmissionCancelledCandidateListPage = () => {
         batchId,
         batchName,
         batchType,
+        batchTypeId,
         admissionSessionName,
         setSummary: setFilterSummary,
         setErrorMessage
@@ -120,6 +121,7 @@ const AdmissionCancelledCandidateListPage = () => {
                 CollegeID: Number(collegeId) || 1,
                 AdmissionYearID: Number(admissionYearId),
                 BatchID: Number(batchId) || 0,
+                BatchTypeID: Number(batchTypeId) || 0,
                 Flag: "C",
                 RegionID: Number(regionId) || 0
             };
@@ -249,8 +251,7 @@ const AdmissionCancelledCandidateListPage = () => {
 
 
         } catch (error) {
-            console.error("API Error:", error);
-
+           
             const errorMsg =
                 error.response?.data?.title ||
                 "Failed to retrieve cancelled candidate information";
@@ -687,7 +688,7 @@ const AdmissionCancelledCandidateListPage = () => {
                                             maxHeight="500px"
                                             stickyHeader={true}
                                             emptyStateMessage="No cancelled candidates found"
-                                            emptyStateSubMessage="Try adjusting your search criteria or there are no cancelled admissions for this selection"
+                                            emptyStateSubMessage="Try adjusting your search criteria"
                                             showSearch={true}
                                             showExport={true}
                                             showExcel={true}

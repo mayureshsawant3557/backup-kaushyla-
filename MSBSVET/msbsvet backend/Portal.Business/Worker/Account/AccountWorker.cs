@@ -394,21 +394,27 @@ namespace Portal.Business.Worker.Account
         }
         public string UpdateUserPassword(long UserID, string UserPassword, string UserLoginID, string IPAddress)
         {
-            string retVal = "";
             try
             {
-                retVal = objData.UpdateUserPassword(UserID, UserPassword, UserLoginID, IPAddress);
-                if (retVal.ToUpper() == "N")
+                string retVal = objData.UpdateUserPassword(
+                    UserID, UserPassword, UserLoginID, IPAddress
+                );
+
+                if (string.Equals(retVal?.Trim(), "N", StringComparison.OrdinalIgnoreCase))
                 {
-                    retVal = "Password has not reset. Please try again.";
+                    return "Password has not reset. Please try again.";
                 }
+
+                return retVal?.Trim() ?? string.Empty;
             }
             catch (Exception ex)
             {
-                CommonHelper.SaveException(ex.Message, "UpdateUserPassword", UserID.ToString());
-                retVal = ex.Message;
+                CommonHelper.SaveException(
+                    ex.Message, "UpdateUserPassword", UserID.ToString()
+                );
+
+                return ex.Message;
             }
-            return retVal;
         }
         public string GetUserNameWithCode(long UserID)
         {

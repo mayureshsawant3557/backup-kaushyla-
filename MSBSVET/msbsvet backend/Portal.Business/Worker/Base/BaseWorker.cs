@@ -4,12 +4,13 @@ using Portal.Business.Worker.Utility;
 using Portal.Data;
 using Portal.Entities;
 using Portal.Entities.Base;
-
 using Portal.Entities.Institute;
+using Portal.Entity;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using static System.Net.Mime.MediaTypeNames;
 
@@ -107,7 +108,7 @@ namespace Portal.Business.Worker.Base
         }
 
 
-       
+
         public List<DropdownEntity> GetMasterCity()
         {
             List<DropdownEntity> objList = new List<DropdownEntity>();
@@ -1856,7 +1857,7 @@ namespace Portal.Business.Worker.Base
         {
             try
             {
-                return objData.GetMasterCourseData( CourseID,  CourseCode,  PageNumber,  PageSize);
+                return objData.GetMasterCourseData(CourseID, CourseCode, PageNumber, PageSize);
             }
             catch (Exception ex)
             {
@@ -1868,26 +1869,317 @@ namespace Portal.Business.Worker.Base
             }
         }
 
-    //    public string SaveMasterCourse(
-    //MasterCourseEntity entity)
-    //    {
-    //        string returnval = "N";
+        //    public string SaveMasterCourse(
+        //MasterCourseEntity entity)
+        //    {
+        //        string returnval = "N";
 
-    //        try
-    //        {
-    //            returnval =
-    //                objData.SaveMasterCourse(entity);
-    //        }
-    //        catch (Exception ex)
-    //        {
-    //            CommonHelper.SaveException(
-    //                ex.Message,
-    //                "SaveMasterCourse");
+        //        try
+        //        {
+        //            returnval =
+        //                objData.SaveMasterCourse(entity);
+        //        }
+        //        catch (Exception ex)
+        //        {
+        //            CommonHelper.SaveException(
+        //                ex.Message,
+        //                "SaveMasterCourse");
 
-    //            throw;
-    //        }
+        //            throw;
+        //        }
 
-    //        return returnval;
-    //    }
+        //        return returnval;
+        //    }
+        public DataTable GetCanStaffProfileDetails(string ApplicationID)
+        {
+            DataTable dt;
+            try
+            {
+                dt = objData.GetCanStaffProfileDetails(ApplicationID);
+
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "GetCanStaffProfileDetails", ApplicationID);
+                throw ex;
+            }
+            return dt;
+        }
+        //        return returnval;
+        //    }
+
+        public Task<ActivityAccessResult> CheckAccessAsync(
+    long userId,
+    string pageCode)
+        {
+            try
+            {
+                DataTable dt = objData.CheckAccessAsync(userId, pageCode);
+
+                if (dt == null || dt.Rows.Count == 0)
+                {
+                    return Task.FromResult(new ActivityAccessResult
+                    {
+                        UserID = userId,
+                        PageCode = pageCode,
+                        IsAllowed = 0,
+                        ActivityStatus = "Access Not Configured"
+                    });
+                }
+
+                DataRow row = dt.Rows[0];
+
+                var result = new ActivityAccessResult
+                {
+                    UserID = Convert.ToInt64(row["UserID"]),
+                    PageCode = Convert.ToString(row["PageCode"]) ?? pageCode,
+                    IsAllowed = Convert.ToInt32(row["IsAllowed"]),
+                    ActivityStatus = Convert.ToString(row["ActivityStatus"])
+                        ?? "Access Not Configured",
+
+                    StartDate = row["StartDate"] == DBNull.Value
+                        ? null
+                        : Convert.ToDateTime(row["StartDate"]),
+
+                    EndDate = row["EndDate"] == DBNull.Value
+                        ? null
+                        : Convert.ToDateTime(row["EndDate"])
+                };
+
+                return Task.FromResult(result);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(
+                    ex.Message,
+                    "CheckAccessAsync");
+
+                throw;
+            }
+        }
+        public DataTable GetPublishedExamination()
+        {
+            try
+            {
+                return objData.GetPublishedExamination();
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "GetPublishedExamination");
+                throw;
+            }
+        }
+        public DataTable GetPublishExaminationByInstituteID(long InstituteID)
+        {
+            try
+            {
+                return objData.GetPublishExaminationByInstituteID(InstituteID);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "GetPublishExaminationByInstituteID");
+                throw;
+            }
+        }
+
+
+        private const int CaptchaMaxAttempts = 5;
+
+        // Generate mathematical CAPTCHA
+        public GenerateCaptchaResponse GenerateCaptcha()
+        {
+            try
+            {
+                int num1 = RandomNumberGenerator.GetInt32(1, 21);
+                int num2 = RandomNumberGenerator.GetInt32(1, 11);
+
+                string[] operators = { "+", "-"};
+
+                string operation = operators[
+                    RandomNumberGenerator.GetInt32(0, operators.Length)
+                ];
+
+                int answer;
+
+                switch (operation)
+                {
+                    case "+":
+                        answer = num1 + num2;
+                        break;
+
+                    case "-":
+                        if (num1 < num2)
+                        {
+                            int temp = num1;
+                            num1 = num2;
+                            num2 = temp;
+                        }
+
+                        answer = num1 - num2;
+                        break;
+
+                    default:
+                        answer = num1 * num2;
+                        break;
+                }
+
+                // Generate secure CAPTCHA ID
+                string captchaId = Convert.ToHexString(
+                    RandomNumberGenerator.GetBytes(32)
+                );
+
+                // Store correct answer only on server
+                CaptchaEntity captcha = new CaptchaEntity
+                {
+                    CaptchaId = captchaId,
+                    Answer = answer.ToString(),
+                    Attempts = 0,
+                    IsConsumed = false
+                };
+
+                objData.SaveCaptcha(captcha);
+
+                return new GenerateCaptchaResponse
+                {
+                    Success = true,
+                    CaptchaId = captchaId,
+                    Question = $"{num1} {operation} {num2}",
+                    ExpiresIn = 180
+                };
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "GenerateCaptcha");
+
+                return new GenerateCaptchaResponse
+                {
+                    Success = false
+                };
+            }
+        }
+
+        // Verify CAPTCHA without consuming it
+        public CaptchaResponse VerifyCaptcha(CaptchaRequest request)
+        {
+            return CheckCaptcha(request, false);
+        }
+
+        // Validate CAPTCHA during final form submission
+        public CaptchaResponse ValidateCaptcha(CaptchaRequest request)
+        {
+            return CheckCaptcha(request, true);
+        }
+
+        // Common validation method
+        private CaptchaResponse CheckCaptcha(
+            CaptchaRequest request,
+            bool consumeCaptcha)
+        {
+            try
+            {
+                if (request == null ||
+                    string.IsNullOrWhiteSpace(request.CaptchaId) ||
+                    string.IsNullOrWhiteSpace(request.Answer))
+                {
+                    return GetCaptchaError("Please enter CAPTCHA.");
+                }
+
+                CaptchaEntity captcha = objData.GetCaptcha(request.CaptchaId);
+
+                if (captcha == null)
+                {
+                    return GetCaptchaError(
+                        "CAPTCHA expired. Please refresh."
+                    );
+                }
+
+                lock (captcha)
+                {
+                    if (captcha.IsConsumed)
+                    {
+                        return GetCaptchaError(
+                            "CAPTCHA already used. Please refresh."
+                        );
+                    }
+
+                    if (captcha.Attempts >= CaptchaMaxAttempts)
+                    {
+                        objData.RemoveCaptcha(request.CaptchaId);
+
+                        return GetCaptchaError(
+                            "Maximum attempts reached. Please refresh."
+                        );
+                    }
+
+                    if (!string.Equals(
+                        request.Answer.Trim(),
+                        captcha.Answer,
+                        StringComparison.Ordinal))
+                    {
+                        // Remove CAPTCHA immediately after one incorrect attempt
+                        objData.RemoveCaptcha(request.CaptchaId);
+
+                        return GetCaptchaError(
+                            "Incorrect CAPTCHA. A new CAPTCHA has been generated."
+                        );
+                    }
+
+                    // Consume CAPTCHA only during final validation
+                    if (consumeCaptcha)
+                    {
+                        captcha.IsConsumed = true;
+                        objData.RemoveCaptcha(request.CaptchaId);
+                    }
+
+                    return new CaptchaResponse
+                    {
+                        Success = true,
+                        Valid = true,
+                        Message = "CAPTCHA verified successfully."
+                    };
+                }
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "CheckCaptcha");
+
+                return new CaptchaResponse
+                {
+                    Success = false,
+                    Valid = false,
+                    Message = "Unable to verify CAPTCHA."
+                };
+            }
+        }
+
+        private CaptchaResponse GetCaptchaError(string message)
+        {
+            return new CaptchaResponse
+            {
+                Success = true,
+                Valid = false,
+                Message = message
+            };
+        }
+        public string BatchStatusUpdatetoAssesment(Int64 BatchID, string UserLoginID, string Ipaddress)
+        {
+            string retVal = "";
+            try
+            {
+                retVal = objData.BatchStatusUpdatetoAssesment(BatchID, UserLoginID, Ipaddress);
+                if (retVal.ToUpper() == "N")
+                {
+                    retVal = "Data has not been saved. Please try again.";
+                }
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "BatchStatusUpdatetoAssesment", BatchID.ToString());
+                retVal = ex.Message;
+            }
+            return retVal;
+        }
+
+
     }
 }

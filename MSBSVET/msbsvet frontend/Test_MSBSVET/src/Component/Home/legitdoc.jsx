@@ -8,7 +8,7 @@ const LegitDoc = ({ onBack }) => {
 
     return (
         <div>
-            <div className="max-w-8xl mx-auto px-9 mt-6">
+            {/* <div className="max-w-8xl mx-auto px-9 mt-6">
                 <button
                     onClick={onBack}
                     className="flex items-center gap-2 px-4 py-2 rounded-full 
@@ -19,12 +19,12 @@ const LegitDoc = ({ onBack }) => {
                     <ArrowLeft className="h-6 w-6" />
                     Back to Certificate Selection
                 </button>
-            </div>
+            </div> */}
             <div className="lgt-content">
                 <IframeWrapper
                     id="lgtdoc_iframe"
                     src="/legitdoc/index.html"
-                    title={t('Certificate Verification (2016 - 2020)')}
+                    title={t('Certificate_Verification_2016_2020')}
                     eventName="lgtDocVerifierHeight"
                     width="100%"
                     frameBorder="0"

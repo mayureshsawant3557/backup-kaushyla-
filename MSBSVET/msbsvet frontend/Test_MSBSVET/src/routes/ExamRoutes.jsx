@@ -39,11 +39,20 @@ import STTAssessmentMarksPage from "../pages/STT/STTAssessmentMarksPage";
 import AssessmentCourseMapping from "../Component/Examination/Exam/AssessmentCourseMapping";
 import AddExamination from "../pages/AddExamination";
 import PublishResult from "../pages/CMS/Exam/PublishResult";
+import ReadyforAssessmentBatchDetails from "../Component/Examination/Exam/Readyforassessmentbatchdetails";
+import HallTicketDetails from "../Component/Examination/Exam/Hallticketdetails ";
+import EvaluationReportDetails from "../Component/Examination/Exam/EvaluationReportDetails";
+import EvaluationReportDownload from "../Component/Examination/Exam/Evaluationreportdownload";
+import EvaluationReportSubjectMarks from "../Component/Examination/Exam/Evaluationreportsubjectmarks";
+import SummaryResultStatus from "../Component/Examination/Exam/SummaryResultStatus";
+import ExaminationWiseRegularRepeaterCount from "../pages/CMS/Exam/ExaminationWiseRegularRepeaterCount";
 
-function ExamRoutes({ userLoginId, userTypeId }) {
+function ExamRoutes({ userLoginId, userType }) {
   return (
     <>
-      <MandatoryTaskPopup userLoginId={userLoginId} userTypeId={userTypeId} />
+      {/* {userType?.toLowerCase() === "institute" && (
+        <MandatoryTaskPopup userLoginId={userLoginId} userTypeId={userType} />
+      )} */}
 
       <Routes>
         <Route
@@ -54,6 +63,15 @@ function ExamRoutes({ userLoginId, userTypeId }) {
             </PaddedLayout>
           }
         />
+        <Route
+          path="ReadyforAssessmentBatchDetails"
+          element={
+            <PaddedLayout>
+              <ReadyforAssessmentBatchDetails />
+            </PaddedLayout>
+          }
+        />
+
         <Route
           path="ElectiveSubjectAssign"
           element={
@@ -130,7 +148,7 @@ function ExamRoutes({ userLoginId, userTypeId }) {
           path="ResultAndCertificateInstituteTable"
           element={
             <PaddedLayout>
-              <CorrectedResultAndCertificate />
+              <CenturyResultAndStatusPrinting />
             </PaddedLayout>
           }
         />
@@ -150,6 +168,16 @@ function ExamRoutes({ userLoginId, userTypeId }) {
             </PaddedLayout>
           }
         />
+
+        <Route
+          path="HallTicketBatchDetails"
+          element={
+            <PaddedLayout>
+              <HallTicketDetails />
+            </PaddedLayout>
+          }
+        />
+
         <Route
           path="AttendanceReport"
           element={
@@ -158,11 +186,47 @@ function ExamRoutes({ userLoginId, userTypeId }) {
             </PaddedLayout>
           }
         />
+
+        <Route
+          path="AttendanceReportDetails"
+          element={
+            <PaddedLayout>
+              <AttendanceReportDetails />
+            </PaddedLayout>
+          }
+        />
         <Route
           path="EvaluationReport"
           element={
             <PaddedLayout>
               <EvaluationReport />
+            </PaddedLayout>
+          }
+        />
+
+        <Route
+          path="EvaluationReportDetails"
+          element={
+            <PaddedLayout>
+              <EvaluationReportDetails />
+            </PaddedLayout>
+          }
+        />
+
+        <Route
+          path="EvaluationReportDownload"
+          element={
+            <PaddedLayout>
+              <EvaluationReportDownload />
+            </PaddedLayout>
+          }
+        />
+
+        <Route
+          path="EvaluationReportSubjectMarks"
+          element={
+            <PaddedLayout>
+              <EvaluationReportSubjectMarks />
             </PaddedLayout>
           }
         />
@@ -203,6 +267,14 @@ function ExamRoutes({ userLoginId, userTypeId }) {
           element={
             <PaddedLayout>
               <ResultStatusShow />
+            </PaddedLayout>
+          }
+        />
+        <Route
+          path="SummaryResultStatus"
+          element={
+            <PaddedLayout>
+              <SummaryResultStatus />
             </PaddedLayout>
           }
         />
@@ -281,6 +353,9 @@ function ExamRoutes({ userLoginId, userTypeId }) {
           }
         />
         <Route path="AddExamination" element={<AddExamination />} />
+
+        
+        <Route path="ExaminationWiseRegularRepeaterCount" element={<ExaminationWiseRegularRepeaterCount />} />
         <Route
           path="PublishResult"
           element={

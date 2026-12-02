@@ -18,3 +18,17 @@ export const GetMasterCourseByITISTT = `${baseURL}/Base/GetMasterCourseByITISTT`
 
 export const GetShortTermApprovedCourseFees =
   "/api/InstituteBase/GetShortTermApprovedCourseFees";
+
+  
+export const GetShortTermBatchDetails = `${baseURL}/api/SchoolStep/GetSTTSchoolUnitByInstitute`;
+
+export const GetShortTermUnitBatches = `${baseURL}/api/SchoolStep/GetSTTSchoolBatchesByInstitute`;
+
+export const GetSTTSchoolBatchByBatchIDORUnitID = `${baseURL}/api/SchoolStep/GetSTTSchoolBatchByBatchIDORUnitID`;
+
+export const InsertOrUpdateSTTSchoolBatchDetails = `${baseURL}/api/SchoolStep/InsertOrUpdateSTTSchoolBatchDetails`;
+
+export const DeleteSTTSchoolBatchDetails = `${baseURL}/api/SchoolStep/DeleteSTTSchoolBatchDetails`;
+
+export const BatchStatusUpdatetoAssesment =`${baseURL}/Base/BatchStatusUpdatetoAssesment`;
+

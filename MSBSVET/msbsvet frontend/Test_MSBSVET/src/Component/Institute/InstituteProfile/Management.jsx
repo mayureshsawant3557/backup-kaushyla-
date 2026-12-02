@@ -197,7 +197,7 @@ const Management = () => {
         const top = (window.screen.height - popupHeight) / 2;
 
         window.open(
-            `${window.location.origin}/React/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${profileID}&pageCode=STAFF_PRINT`,
+            `${window.location.origin}/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${profileID}&pageCode=STAFF_PRINT`,
             "StaffPrintApplicationForm",
             `width=${popupWidth},
              height=${popupHeight},

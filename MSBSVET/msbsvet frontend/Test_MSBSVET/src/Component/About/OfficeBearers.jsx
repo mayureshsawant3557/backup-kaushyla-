@@ -3,7 +3,7 @@ import { FaUsers, FaArrowUp } from "react-icons/fa";
 import { ThemeContext } from "../Context/ThemeContext";
 import { useTranslation } from "react-i18next"; //  i18n hook
 import MangalPrabhatLodha from "../../assets/MPL_white_bg.png";
-import ManishaVerma from "../../assets/Manisha.png";
+import ManishaVerma from "../../assets/ManishaVarma 3.png"; 
 import YogeshSPatil from "../../assets/YogeshSPatil.jpg";
 import JMLoharPhoto from "../../assets/JMLoharPhoto.jpg";
 import Mahesh_Jadhav from "../../assets/Mahesh_Jadhav.png";

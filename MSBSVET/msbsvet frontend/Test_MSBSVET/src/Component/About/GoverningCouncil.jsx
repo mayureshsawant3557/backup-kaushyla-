@@ -250,6 +250,32 @@ const GoverningCouncil = () => {
 
     return (
         <div className="w-full p-6 relative print:static" id="print-area">
+               <style>
+                {`
+                @media print {
+                    body * {
+                        visibility: hidden;
+                    }
+
+                    #print-area,
+                    #print-area * {
+                        visibility: visible;
+                    }
+
+                    #print-area {
+                        position: absolute;
+                        left: 0;
+                        top: 0;
+                        width: 100%;
+                    }
+
+                    button,
+                    .print\\:hidden {
+                        display: none !important;
+                    }
+                }
+            `}
+            </style>
             <div className="flex justify-end mb-2 print:hidden">
                 <button
                     type="button"

@@ -243,7 +243,7 @@ const { userInfo } = useAuth();
         const left = (window.screen.width - popupWidth) / 2;
         const top = (window.screen.height - popupHeight) / 2;
         window.open(
-            `${window.location.origin}/React/InstOnlineReceipt?TransactionID=${item}`,
+            `${window.location.origin}/InstOnlineReceipt?TransactionID=${item}`,
             "InstOnlineReceipt",
             `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
         );

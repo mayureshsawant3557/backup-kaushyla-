@@ -1,21 +1,38 @@
-from google import genai
 from app.core.config import settings
 from app.models.schemas import Course, Institute, Action, Download, QuickReply
+from app.services.llm_router import llm_router
+from app.services.course_service import course_service
+from app.services.institute_service import institute_service
+from app.services.navigation_service import navigation_service
+from app.services.download_service import download_service
 import re
 import json
+import time
+import threading
 import logging
 from collections import defaultdict
 
 logger = logging.getLogger(__name__)
 
+_RESP_CACHE_TTL_SEC = 300.0
+_RESP_CACHE_MAX = 256
+_NUANCED_QUERY_RE = re.compile(
+    r'(\?|\b(why|how|eligible|eligibility|qualification|fee|fees|compare|difference|suggest|explain|details|benefits|scope|career|salary|when|problem|issue)\b|'
+    r'कसा|कशी|कसे|का|कधी|पात्रता|फी|माहिती सांगा)',
+    re.IGNORECASE,
+)
+_NAV_VERB_RE = re.compile(r'\b(open|go to|navigate|take me|show|dakhav|dakhva|khol)\b|उघडा|दाखवा|घेऊन जा', re.IGNORECASE)
+_FOLLOWUP_RE = re.compile(r'\b(previous|earlier|my name|i said|above)\b|आधी|माझे नाव', re.IGNORECASE)
+
 
 class ChatService:
-    """Main chat service with LLM integration, conversation memory, and structured output."""
+    """Main chat service with multi-provider LLM routing, fast-paths, response cache, and conversation memory."""
 
     def __init__(self):
-        self.client = genai.Client(api_key=settings.GEMINI_API_KEY)
         # In-memory conversation history keyed by session_id
         self._history: dict[str, list[dict]] = defaultdict(list)
+        self._resp_cache: dict[tuple, tuple[float, dict]] = {}
+        self._cache_lock = threading.Lock()
 
     def detect_language(self, text: str) -> str:
         """Detect language: 'en' (English), 'mr' (Marathi), 'hi' (Hinglish Marathi)."""
@@ -157,6 +174,235 @@ CRITICAL RULES:
 6. INTENT: The user query intent is: {intent}
 """
 
+    def _deterministic_intent_reply(
+        self,
+        user_message: str,
+        intent: str,
+        lang: str,
+        current_page: str = None,
+        page_context: dict = None,
+    ) -> dict | None:
+        """Build an instant (<2ms) deterministic reply for portal actions, navigation, and fixed workflows."""
+        is_mr = lang in ("mr", "hi")
+        lower = user_message.lower()
+
+        if intent == "SYSTEM_ACTION":
+            if any(k in lower for k in ("scroll down", "खाली स्क्रोल", "खाली जा")):
+                ans = "पृष्ठ खाली स्क्रोल करत आहे." if is_mr else "Scrolling down the page as requested."
+            elif any(k in lower for k in ("scroll up", "वर स्क्रोल", "वर जा")):
+                ans = "पृष्ठ वर स्क्रोल करत आहे." if is_mr else "Scrolling up the page as requested."
+            elif any(k in lower for k in ("scroll to top", "scroll top", "वरती जा")):
+                ans = "पृष्ठाच्या वरती नेत आहे." if is_mr else "Scrolling to the top of the page."
+            elif any(k in lower for k in ("scroll to bottom", "scroll bottom", "तळाशी जा")):
+                ans = "पृष्ठाच्या तळाशी नेत आहे." if is_mr else "Scrolling to the bottom of the page."
+            elif any(k in lower for k in ("print", "प्रिंट")):
+                ans = "पृष्ठ प्रिंट करत आहे." if is_mr else "Opening print dialog."
+            elif any(k in lower for k in ("mute", "turn off voice", "आवाज बंद", "awaj band")):
+                ans = "व्हॉइस ऑडिओ बंद केला आहे." if is_mr else "Voice output muted."
+            elif any(k in lower for k in ("unmute", "turn on voice", "आवाज सुरू", "awaj suru")):
+                ans = "व्हॉइस ऑडिओ सुरू केला आहे." if is_mr else "Voice output enabled."
+            else:
+                return None
+            return {"answer": ans, "language": lang, "courses": [], "institutes": [], "actions": [], "downloads": []}
+
+        if intent == "GENERAL_REGISTRATION":
+            ans = (
+                "तुम्हाला कोणत्या प्रकारची नोंदणी करायची आहे — Candidate (उमेदवार), Staff (कर्मचारी), Institute (संस्था) की Promoting Organization (प्रवर्तक संस्था)?"
+                if is_mr else
+                "Which type of registration would you like to perform—Candidate, Staff, Institute, or Promoting Organization?"
+            )
+            return {"answer": ans, "language": lang, "courses": [], "institutes": [], "actions": [], "downloads": []}
+
+        if intent == "STAFF_REGISTRATION":
+            ans = (
+                "कर्मचारी नोंदणी फॉर्म स्क्रीनवर उघडला आहे. कृपया नोंदणीसाठी तुमचा सक्रिय मोबाईल नंबर व प्राथमिक माहिती प्रविष्ट करा."
+                if is_mr else
+                "The staff registration form is opened on screen. Please provide your active mobile number and basic details to proceed."
+            )
+            return {
+                "answer": ans,
+                "language": lang,
+                "courses": [],
+                "institutes": [],
+                "actions": [{
+                    "label": "कर्मचारी नोंदणी फॉर्म" if is_mr else "Staff Registration Form",
+                    "type": "navigate",
+                    "url": "/React/staff/register",
+                    "auto_execute": True,
+                    "requires_auth": False,
+                }],
+                "downloads": [],
+            }
+
+        if intent in ("INSTITUTE_REGISTRATION", "PROMOTING_ORG_REGISTRATION"):
+            ans = (
+                "नवीन संस्था सुरू करण्यासाठी MSBSVET च्या नियमांनुसार आधी प्रवर्तक संस्था (Promoting Organization) ची नोंदणी करणे आवश्यक असते. मी तुम्हाला प्रवर्तक संस्था नोंदणी पृष्ठावर घेऊन जात आहे.\n\nयेथे नोंदणी पूर्ण झाल्यानंतर तुम्ही LOI (Letter of Intent) साठी अर्ज करू शकता."
+                if is_mr else
+                "To start a new Institute under MSBSVET, you must first register your Promoting Organization at /React/Public/PromotingOrganizationRegistration. Once approved, you can apply for an LOI."
+            )
+            return {
+                "answer": ans,
+                "language": lang,
+                "courses": [],
+                "institutes": [],
+                "actions": [{
+                    "label": "प्रवर्तक संस्था नोंदणी" if is_mr else "Promoting Organization Registration",
+                    "type": "navigate",
+                    "url": "/React/Public/PromotingOrganizationRegistration",
+                    "auto_execute": True,
+                    "requires_auth": False,
+                }],
+                "downloads": [],
+            }
+
+        if intent == "DOCUMENTS":
+            ans = (
+                "MSBSVET नोंदणीसाठी खालील अधिकृत कागदपत्रे आवश्यक आहेत:\n\n1. रंगीत पासपोर्ट फोटो (२० ते ५० KB, JPG)\n2. स्वाक्षरी (१० ते २० KB, JPG)\n3. १० वी गुणपत्रिका व उत्तीर्ण प्रमाणपत्र (१ MB च्या आत, PDF/JPG)\n4. आधार कार्ड (ओळख पडताळणीसाठी)\n5. अधिवास (Domicile) / जातीचे प्रमाणपत्र (लागू असल्यास)."
+                if is_mr else
+                "Here are the required documents for MSBSVET registration:\n\n1. Color Passport Photo (20 to 50 KB, JPG)\n2. Signature (10 to 20 KB, JPG)\n3. 10th Standard Marksheet & Passing Certificate (under 1 MB, PDF/JPG)\n4. Aadhaar Card (for identity verification)\n5. Domicile / Caste Certificate (if applicable)."
+            )
+            return {"answer": ans, "language": lang, "courses": [], "institutes": [], "actions": [], "downloads": []}
+
+        if intent == "FORM_GUIDANCE":
+            if page_context and isinstance(page_context, dict) and page_context.get("form_id"):
+                u_type = page_context.get("user_type", "Candidate")
+                empty = page_context.get("fields", {}).get("empty", [])
+                if empty:
+                    ans = (
+                        f"सध्या तुम्ही {u_type} नोंदणी फॉर्म भरत आहात. पुढील आवश्यक पायरी म्हणजे: कृपया {empty[0]} प्रविष्ट करा."
+                        if is_mr else
+                        f"You are currently filling the {u_type} registration form. Next step: Please enter {empty[0]}."
+                    )
+                else:
+                    ans = (
+                        "सर्व आवश्यक माहिती भरली आहे. कृपया स्क्रीनवरील माहिती तपासा आणि OTP पडताळणी करून फॉर्म सबमिट करा."
+                        if is_mr else
+                        "All required fields are completed. Please verify via OTP and submit the form."
+                    )
+            else:
+                page = (current_page or "").lower()
+                if "staff" in page:
+                    ans = (
+                        "कर्मचारी (Staff) नोंदणी फॉर्म भरताना: प्रथम मूलभूत माहिती व पदनाम भरा, शैक्षणिक पात्रता जोडा, आणि आवश्यक कागदपत्रे अपलोड करा. पुढील पायरीसाठी मला विचारा."
+                        if is_mr else
+                        "Step-by-step Staff form guidance: Enter basic details and designation, add educational qualifications, and upload required documents. Ask 'What should I do next?' anytime."
+                    )
+                elif "promoting" in page or "sanstha" in page:
+                    ans = (
+                        "प्रवर्तक संस्था (Promoting Organization) नोंदणी फॉर्म भरताना: संस्थेचा प्रकार (Trust/Society) निवडा, अधिकृत GR नंबर व नोंदणी क्रमांक भरा, आणि LOI साठी अर्ज करा."
+                        if is_mr else
+                        "Step-by-step Promoting Organization form guidance: Select organization type (Trust/Society), enter registration and GR number, and submit for LOI generation."
+                    )
+                else:
+                    ans = (
+                        "उमेदवार (Candidate) फॉर्म भरताना: आधी वैयक्तिक माहिती (नाव, जन्मतारीख, लिंग) भरा, मोबाईल OTP तपासा, आणि कागदपत्रे अपलोड करा. पुढील पायरीसाठी 'पुढे काय करू?' विचारा."
+                        if is_mr else
+                        "Step-by-step Candidate form guidance: Enter your personal details (name, date of birth, gender), verify mobile via OTP, and upload required documents. Ask 'What should I do next?' anytime."
+                    )
+            return {"answer": ans, "language": lang, "courses": [], "institutes": [], "actions": [], "downloads": []}
+
+        if intent == "REGISTRATION_STATUS":
+            ans = (
+                "तुमच्या नोंदणी व अर्जाची स्थिती तपासण्यासाठी आपण Application ID आणि Password वापरून उमेदवार डॅशबोर्ड (/React/Candidate/dashboard) वर लॉगिन करू शकता."
+                if is_mr else
+                "To check your application and registration status, please sign in to the Candidate Dashboard (/React/Candidate/dashboard) using your Application ID and Password."
+            )
+            return {
+                "answer": ans,
+                "language": lang,
+                "courses": [],
+                "institutes": [],
+                "actions": [{
+                    "label": "कॅन्डिडेट डॅशबोर्ड" if is_mr else "Candidate Dashboard",
+                    "type": "navigate",
+                    "url": "/React/Candidate/dashboard",
+                    "auto_execute": True,
+                    "requires_auth": True,
+                }],
+                "downloads": [],
+            }
+
+        if intent == "NAVIGATION" or (
+            intent in ("EXAM", "GRIEVANCE", "STUDENT_PROFILE", "ASSISTANCE", "FEE")
+            and _NAV_VERB_RE.search(user_message)
+            and not _NUANCED_QUERY_RE.search(user_message)
+        ):
+            pages = navigation_service.find_page(user_message)
+            if pages:
+                p = pages[0]
+                title = p.get("title_mr") if is_mr and p.get("title_mr") else p.get("title", "Page")
+                url = p.get("url", "/React/Public/Home")
+                ans = f"तुम्हाला {title} पृष्ठावर घेऊन जात आहे." if is_mr else f"Navigating you to {title}."
+                return {
+                    "answer": ans,
+                    "language": lang,
+                    "courses": [],
+                    "institutes": [],
+                    "actions": [{
+                        "label": title,
+                        "type": "navigate",
+                        "url": url,
+                        "auto_execute": True,
+                        "requires_auth": bool(p.get("requires_auth", False)),
+                    }],
+                    "downloads": [],
+                }
+
+        # Direct local-JSON lookups when query isn't asking nuanced reasoning questions
+        if not _NUANCED_QUERY_RE.search(user_message):
+            if intent == "COURSE":
+                found = course_service.search(query=user_message)[:5]
+                if found:
+                    cards = [course_service.to_schema(c).model_dump() for c in found]
+                    names = ", ".join(c["name"] for c in cards[:3])
+                    ans = (
+                        f"MSBSVET चे उपलब्ध अभ्यासक्रम खालीलप्रमाणे आहेत ({names} इ.)."
+                        if is_mr else
+                        f"Here are the matching certified MSBSVET skill courses ({names}, etc.)."
+                    )
+                    return {"answer": ans, "language": lang, "courses": cards, "institutes": [], "actions": [], "downloads": []}
+            if intent == "INSTITUTE":
+                found = institute_service.search(query=user_message)[:5]
+                if found:
+                    cards = [institute_service.to_schema(i).model_dump() for i in found]
+                    ans = "संलग्न संस्थांची यादी खालीलप्रमाणे आहे." if is_mr else "Here are the matching MSBSVET affiliated institutes."
+                    return {"answer": ans, "language": lang, "courses": [], "institutes": cards, "actions": [], "downloads": []}
+            if intent == "DOWNLOAD":
+                found = download_service.search(user_message)
+                if found:
+                    ans = "आवश्यक डाउनलोड फाइल्स खालीलप्रमाणे आहेत." if is_mr else "Here are the relevant downloadable documents."
+                    return {"answer": ans, "language": lang, "courses": [], "institutes": [], "actions": [], "downloads": found}
+
+        return None
+
+    def try_fast_path(
+        self,
+        user_message: str,
+        intent: str,
+        lang: str,
+        session_id: str = "default",
+        current_page: str = None,
+        page_context: dict = None,
+    ) -> dict | None:
+        """Return instant (<5ms) response from deterministic handlers or TTL cache when eligible."""
+        det = self._deterministic_intent_reply(user_message, intent, lang, current_page, page_context)
+        if det is not None:
+            self._add_to_history(session_id, "user", user_message)
+            self._add_to_history(session_id, "assistant", det["answer"][:300])
+            return det
+
+        if not page_context and intent not in ("REGISTRATION", "FORM_GUIDANCE") and not _FOLLOWUP_RE.search(user_message):
+            key = (user_message.lower().strip(), lang, intent, (current_page or "").lower())
+            now = time.monotonic()
+            with self._cache_lock:
+                cached = self._resp_cache.get(key)
+                if cached and cached[0] > now:
+                    res = dict(cached[1])
+                    self._add_to_history(session_id, "user", user_message)
+                    self._add_to_history(session_id, "assistant", res["answer"][:300])
+                    return res
+        return None
+
     def generate_response(
         self,
         user_message: str,
@@ -166,17 +412,21 @@ CRITICAL RULES:
         current_page: str = None,
         page_context: dict = None
     ) -> dict:
-        """Generate a structured response using Gemini.
+        """Generate a structured response using fast-path/cache or multi-provider LLM router.
         
         Returns:
             dict with keys: answer, language, courses, institutes, actions, downloads
         """
         lang = self.detect_language(user_message)
 
-        # Build context from retrieved documents
+        fast = self.try_fast_path(user_message, intent, lang, session_id, current_page, page_context)
+        if fast is not None:
+            return fast
+
+        # Build compact context (trimmed chunks speed up LLM time-to-first-token)
         if context_docs:
             context_text = "\n\n---\n\n".join([
-                f"[Source: {doc.metadata.get('source_file', doc.metadata.get('source', 'Unknown'))}]\n{doc.page_content}"
+                f"[Source: {doc.metadata.get('source_file', doc.metadata.get('source', 'Unknown'))}]\n{doc.page_content[:650]}"
                 for doc in context_docs
             ])
         else:
@@ -207,43 +457,34 @@ Remember: Respond with ONLY a valid JSON object. No markdown fences. Only includ
         self._add_to_history(session_id, "user", user_message)
 
         try:
-            response = self.client.models.generate_content(
-                model=settings.LLM_MODEL,
-                contents=user_prompt,
-                config=genai.types.GenerateContentConfig(
-                    system_instruction=system_prompt,
-                    temperature=settings.LLM_TEMPERATURE,
-                    response_mime_type="application/json"
-                )
+            response_text = llm_router.generate_json(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                temperature=settings.LLM_TEMPERATURE,
             )
 
-            response_text = response.text.strip()
-            
             # Parse JSON response
             result = self._parse_response(response_text, lang, intent)
-            
+
             # Save bot response to history
             self._add_to_history(session_id, "assistant", result["answer"][:300])
-            
+
+            # Cache stateless responses so repeated queries return in <1ms
+            if not page_context and intent not in ("REGISTRATION", "FORM_GUIDANCE") and not _FOLLOWUP_RE.search(user_message):
+                cache_key = (user_message.lower().strip(), lang, intent, (current_page or "").lower())
+                with self._cache_lock:
+                    if len(self._resp_cache) >= _RESP_CACHE_MAX:
+                        self._resp_cache.clear()
+                    self._resp_cache[cache_key] = (time.monotonic() + _RESP_CACHE_TTL_SEC, dict(result))
+
             return result
 
         except Exception as e:
-            logger.error(f"Error calling Gemini API: {e}")
-            if intent == "GENERAL_REGISTRATION":
-                gen_answer = (
-                    "तुम्हाला कोणत्या प्रकारची नोंदणी करायची आहे — Candidate (उमेदवार), Staff (कर्मचारी), Institute (संस्था) की Promoting Organization (प्रवर्तक संस्था)?"
-                    if lang in ("mr", "hi") else
-                    "Which type of registration would you like to perform—Candidate, Staff, Institute, or Promoting Organization?"
-                )
-                self._add_to_history(session_id, "assistant", gen_answer[:300])
-                return {
-                    "answer": gen_answer,
-                    "language": lang,
-                    "courses": [],
-                    "institutes": [],
-                    "actions": [],
-                    "downloads": [],
-                }
+            logger.error(f"Error calling LLM router: {e}")
+            det = self._deterministic_intent_reply(user_message, intent, lang, current_page, page_context)
+            if det is not None:
+                self._add_to_history(session_id, "assistant", det["answer"][:300])
+                return det
 
             if intent == "REGISTRATION":
                 reg_answer = (
@@ -263,137 +504,6 @@ Remember: Respond with ONLY a valid JSON object. No markdown fences. Only includ
                         "url": "/React/candidate/register",
                         "auto_execute": True,
                         "requires_auth": False
-                    }],
-                    "downloads": [],
-                }
-
-            if intent == "STAFF_REGISTRATION":
-                staff_answer = (
-                    "कर्मचारी नोंदणी फॉर्म स्क्रीनवर उघडला आहे. कृपया नोंदणीसाठी तुमचा सक्रिय मोबाईल नंबर व प्राथमिक माहिती प्रविष्ट करा."
-                    if lang in ("mr", "hi") else
-                    "The staff registration form is opened on screen. Please provide your active mobile number and basic details to proceed."
-                )
-                self._add_to_history(session_id, "assistant", staff_answer[:300])
-                return {
-                    "answer": staff_answer,
-                    "language": lang,
-                    "courses": [],
-                    "institutes": [],
-                    "actions": [{
-                        "label": "कर्मचारी नोंदणी फॉर्म" if lang in ("mr", "hi") else "Staff Registration Form",
-                        "type": "navigate",
-                        "url": "/React/staff/register",
-                        "auto_execute": True,
-                        "requires_auth": False
-                    }],
-                    "downloads": [],
-                }
-
-            if intent in ("INSTITUTE_REGISTRATION", "PROMOTING_ORG_REGISTRATION"):
-                inst_answer = (
-                    "नवीन संस्था सुरू करण्यासाठी MSBSVET च्या नियमांनुसार आधी प्रवर्तक संस्था (Promoting Organization) ची नोंदणी करणे आवश्यक असते. मी तुम्हाला प्रवर्तक संस्था नोंदणी पृष्ठावर घेऊन जात आहे.\n\nयेथे नोंदणी पूर्ण झाल्यानंतर तुम्ही LOI (Letter of Intent) साठी अर्ज करू शकता."
-                    if lang in ("mr", "hi") else
-                    "To start a new Institute under MSBSVET, you must first register your Promoting Organization at /React/Public/PromotingOrganizationRegistration. Once approved, you can apply for an LOI."
-                )
-                self._add_to_history(session_id, "assistant", inst_answer[:300])
-                return {
-                    "answer": inst_answer,
-                    "language": lang,
-                    "courses": [],
-                    "institutes": [],
-                    "actions": [{
-                        "label": "प्रवर्तक संस्था नोंदणी" if lang in ("mr", "hi") else "Promoting Organization Registration",
-                        "type": "navigate",
-                        "url": "/React/Public/PromotingOrganizationRegistration",
-                        "auto_execute": True,
-                        "requires_auth": False
-                    }],
-                    "downloads": [],
-                }
-
-            if intent == "DOCUMENTS":
-                doc_answer = (
-                    "MSBSVET नोंदणीसाठी खालील अधिकृत कागदपत्रे आवश्यक आहेत:\n\n1. रंगीत पासपोर्ट फोटो (२० ते ५० KB, JPG)\n2. स्वाक्षरी (१० ते २० KB, JPG)\n3. १० वी गुणपत्रिका व उत्तीर्ण प्रमाणपत्र (१ MB च्या आत, PDF/JPG)\n4. आधार कार्ड (ओळख पडताळणीसाठी)\n5. अधिवास (Domicile) / जातीचे प्रमाणपत्र (लागू असल्यास)."
-                    if lang in ("mr", "hi") else
-                    "Here are the required documents for MSBSVET registration:\n\n1. Color Passport Photo (20 to 50 KB, JPG)\n2. Signature (10 to 20 KB, JPG)\n3. 10th Standard Marksheet & Passing Certificate (under 1 MB, PDF/JPG)\n4. Aadhaar Card (for identity verification)\n5. Domicile / Caste Certificate (if applicable)."
-                )
-                self._add_to_history(session_id, "assistant", doc_answer[:300])
-                return {
-                    "answer": doc_answer,
-                    "language": lang,
-                    "courses": [],
-                    "institutes": [],
-                    "actions": [],
-                    "downloads": [],
-                }
-
-            if intent == "FORM_GUIDANCE":
-                if page_context and isinstance(page_context, dict) and page_context.get("form_id"):
-                    f_id = page_context.get("form_id")
-                    u_type = page_context.get("user_type", "Candidate")
-                    empty = page_context.get("fields", {}).get("empty", [])
-                    filled = page_context.get("fields", {}).get("filled", [])
-                    if empty:
-                        next_field = empty[0]
-                        guide_answer = (
-                            f"सध्या तुम्ही {u_type} नोंदणी फॉर्म भरत आहात. पुढील आवश्यक पायरी म्हणजे: कृपया {next_field} प्रविष्ट करा."
-                            if lang in ("mr", "hi") else
-                            f"You are currently filling the {u_type} registration form. Next step: Please enter {next_field}."
-                        )
-                    else:
-                        guide_answer = (
-                            "सर्व आवश्यक माहिती भरली आहे. कृपया स्क्रीनवरील माहिती तपासा आणि OTP पडताळणी करून फॉर्म सबमिट करा."
-                            if lang in ("mr", "hi") else
-                            "All required fields are completed. Please verify via OTP and submit the form."
-                        )
-                else:
-                    page = (current_page or "").lower()
-                    if "staff" in page:
-                        guide_answer = (
-                            "कर्मचारी (Staff) नोंदणी फॉर्म भरताना: प्रथम मूलभूत माहिती व पदनाम भरा, शैक्षणिक पात्रता जोडा, आणि आवश्यक कागदपत्रे अपलोड करा. पुढील पायरीसाठी मला विचारा."
-                            if lang in ("mr", "hi") else
-                            "Step-by-step Staff form guidance: Enter basic details and designation, add educational qualifications, and upload required documents. Ask 'What should I do next?' anytime."
-                        )
-                    elif "promoting" in page or "sanstha" in page:
-                        guide_answer = (
-                            "प्रवर्तक संस्था (Promoting Organization) नोंदणी फॉर्म भरताना: संस्थेचा प्रकार (Trust/Society) निवडा, अधिकृत GR नंबर व नोंदणी क्रमांक भरा, आणि LOI साठी अर्ज करा."
-                            if lang in ("mr", "hi") else
-                            "Step-by-step Promoting Organization form guidance: Select organization type (Trust/Society), enter registration and GR number, and submit for LOI generation."
-                        )
-                    else:
-                        guide_answer = (
-                            "उमेदवार (Candidate) फॉर्म भरताना: आधी वैयक्तिक माहिती (नाव, जन्मतारीख, लिंग) भरा, मोबाईल OTP तपासा, आणि कागदपत्रे अपलोड करा. पुढील पायरीसाठी 'पुढे काय करू?' विचारा."
-                            if lang in ("mr", "hi") else
-                            "Step-by-step Candidate form guidance: Enter your personal details (name, date of birth, gender), verify mobile via OTP, and upload required documents. Ask 'What should I do next?' anytime."
-                        )
-                self._add_to_history(session_id, "assistant", guide_answer[:300])
-                return {
-                    "answer": guide_answer,
-                    "language": lang,
-                    "courses": [],
-                    "institutes": [],
-                    "actions": [],
-                    "downloads": [],
-                }
-
-            if intent == "REGISTRATION_STATUS":
-                status_answer = (
-                    "तुमच्या नोंदणी व अर्जाची स्थिती तपासण्यासाठी आपण Application ID आणि Password वापरून उमेदवार डॅशबोर्ड (/React/Candidate/dashboard) वर लॉगिन करू शकता."
-                    if lang in ("mr", "hi") else
-                    "To check your application and registration status, please sign in to the Candidate Dashboard (/React/Candidate/dashboard) using your Application ID and Password."
-                )
-                self._add_to_history(session_id, "assistant", status_answer[:300])
-                return {
-                    "answer": status_answer,
-                    "language": lang,
-                    "courses": [],
-                    "institutes": [],
-                    "actions": [{
-                        "label": "कॅन्डिडेट डॅशबोर्ड" if lang in ("mr", "hi") else "Candidate Dashboard",
-                        "type": "navigate",
-                        "url": "/React/Candidate/dashboard",
-                        "auto_execute": True,
-                        "requires_auth": True
                     }],
                     "downloads": [],
                 }

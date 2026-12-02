@@ -692,10 +692,10 @@ body {
       const reportingData = reportingResponse.data?.Data || reportingResponse.data;
       const reportingItem = Array.isArray(reportingData) ? reportingData[0] : reportingData;
 
-      if (!reportingItem) {
-        Swal.fire('Validation', 'This candidate is not admitted in your college.', 'warning');
-        return;
-      }
+      // if (!reportingItem) {
+      //   Swal.fire('Validation', 'This candidate is not admitted in your college.', 'warning');
+      //   return;
+      // }
 
       const summaryData = await fetchAdmissionSummary({
         applicationID,
@@ -712,10 +712,10 @@ body {
         admissionDate: reportingItem.AdmissionDate
       }, 'PrintAdmissionSlip');
 
-      if (!summaryData) {
-        Swal.fire('Validation', 'This candidate is not admitted in your college.', 'warning');
-        return;
-      }
+      // if (!summaryData) {
+      //   Swal.fire('Validation', 'This candidate is not admitted in your college.', 'warning');
+      //   return;
+      // }
 
       const success = await handlePrintWithWindow(summaryData);
 
@@ -762,10 +762,10 @@ body {
 
 
 
-      if (!reportingItem) {
-        Swal.fire('Validation', 'This candidate is not admitted in your college.', 'warning');
-        return;
-      }
+      // if (!reportingItem) {
+      //   Swal.fire('Validation', 'This candidate is not admitted in your college.', 'warning');
+      //   return;
+      // }
 
       const summaryData = await fetchAdmissionSummary({
         applicationID,
@@ -1023,7 +1023,7 @@ body {
     const left = (window.screen.width - popupWidth) / 2
     const top = (window.screen.height - popupHeight) / 2
     window.open(
-      `${window.location.origin}/React/BulkOnlineReceipt?TransactionID=${transactionId}`,
+      `${window.location.origin}/BulkOnlineReceipt?TransactionID=${transactionId}`,
       'BulkOnlineReceipt',
       `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
     )
@@ -1063,7 +1063,8 @@ body {
           RoundID: item.roundID,
           UserLoginID: userInfo?.UserLoginID || '',
           ReportingStatus: 'Y',
-          Flag: 'PrintAdmissionLetter'
+          Flag: 'PrintAdmissionLetter',
+         CreatedByIPAddress: ipAddress
         };
       } else if (isFor == 'PrintRejectionSlip') {
         params = {
@@ -1074,7 +1075,8 @@ body {
           RoundID: item.roundID,
           UserLoginID: userInfo?.UserLoginID || '',
           ReportingStatus: 'R',
-          Flag: 'PrintAdmissionRejectionLetter'
+          Flag: 'PrintAdmissionRejectionLetter',  
+         CreatedByIPAddress: ipAddress
         };
       } else {
         params = {
@@ -1085,7 +1087,8 @@ body {
           RoundID: item.roundID,
           UserLoginID: userInfo?.UserLoginID || '',
           ReportingStatus: 'C',
-          Flag: 'PrintAdmissionCancellationLetter'
+          Flag: 'PrintAdmissionCancellationLetter',
+          CreatedByIPAddress: ipAddress
         };
       }
 

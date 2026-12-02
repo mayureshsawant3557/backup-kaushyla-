@@ -75,7 +75,7 @@ namespace Portal.Data
             param.Add("@BatchStartDate", entity.BatchStartDate);
             param.Add("@BatchEndDate", entity.BatchEndDate);
             param.Add("@AdmissionEndDate", entity.AdmissionLastDate);
-            param.Add("@SchoolID", entity.SchoolID);
+            //param.Add("@SchoolID", entity.SchoolID);
 
             return _dbAccess.ExecuteScalar("usp_InsertUpdate_Master_BatchDetails", param)?.ToString();
         }

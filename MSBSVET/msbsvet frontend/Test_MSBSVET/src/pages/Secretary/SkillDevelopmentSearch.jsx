@@ -260,7 +260,7 @@ const SkillDevelopmentSearch = () => {
         const left = (window.screen.width - popupWidth) / 2;
         const top = (window.screen.height - popupHeight) / 2;
         window.open(
-            `${window.location.origin}/React/LOIApplicationPrintForm?P1=${instituteId}&P2=${hashid}`,
+            `${window.location.origin}/LOIApplicationPrintForm?P1=${instituteId}&P2=${hashid}`,
             "LOIApplicationPrintForm",
             `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
         );

@@ -34,7 +34,7 @@
 		<PackageReference Include="Microsoft.Extensions.Configuration" Version="9.0.2" />
 		<PackageReference Include="QRCoder" Version="1.6.0" />
 		<PackageReference Include="QuestPDF" Version="2025.7.0" />
-		<PackageReference Include="Razorpay" Version="2.0.0" />
+		<PackageReference Include="Razorpay" Version="3.3.2" />
 		<PackageReference Include="ReportViewerCore.NETCore" Version="15.1.26" />
 		<PackageReference Include="Swashbuckle.AspNetCore" Version="7.2.0" />
 		<PackageReference Include="System.Drawing.Common" Version="9.0.8" />
@@ -83,7 +83,5 @@
 	    <LastGenOutput>StatementMarks.Designer.cs</LastGenOutput>
 	  </None>
 	</ItemGroup>
-
-	<ProjectExtensions><VisualStudio><UserProperties appsettings_1json__JsonSchema="" /></VisualStudio></ProjectExtensions>
 
 </Project>

@@ -184,7 +184,7 @@ const StaffManagementSearch = () => {
         const staffID = row.ApplicationID?.slice(-6);
         const userLoginID = row.ApplicationID;
 
-        const url = `/react/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${userLoginID}`;
+        const url = `/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${userLoginID}`;
 
         window.open(
             url,

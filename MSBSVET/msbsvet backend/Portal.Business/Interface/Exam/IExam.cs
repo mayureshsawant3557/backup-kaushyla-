@@ -134,6 +134,13 @@ namespace Portal.Business.Interface.Exam
 
         string SaveMasterExamination(MasterExaminationEntity entity);
 
+        DataSet GetSixMonthOneYearResultStatus(int UserTypeID, int ExamTypeID, int ExaminationID, int MarksSubmissionStatus, long InstituteID, long EvaluationCenterID, long CourseID, string SubjectCode, int SubjectTypeID, string UserLoginID, int DistrictID);
+        DataSet GetTwoYearResultStatus(int UserTypeID, int ExamTypeID, int ExaminationID, int MarksSubmissionStatus, long InstituteID, long EvaluationCenterID, long CourseID, string SubjectCode, int SubjectTypeID, string UserLoginID, int DistrictID);
+        DataTable GetAdmissionYearByExaminationID(int ExaminationID);
+        DataSet GetInstituteCourseResultSummary(int UserTypeID, int ExamTypeID, int ExaminationID, long InstituteID, long CourseID, string UserLoginID, int DistrictID, int MarkSubmissionStatus);
+        DataTable GetExaminationWiseRegularRepeaterCount(int ExaminationID1);
+
+       DataTable GetCourseByCollegeIDExamID(int ExaminationID, long InstituteID);
 
     }
 }

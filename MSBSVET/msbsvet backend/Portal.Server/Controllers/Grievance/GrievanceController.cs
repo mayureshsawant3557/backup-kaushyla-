@@ -102,7 +102,7 @@ namespace Portal.API.Controllers
         public IActionResult ReplyGrievance([FromBody] GrievanceEntity entity)
         {
             var replyResult = _grievance.ReplyGrievance(entity);
-            if (replyResult.ToLower().Contains("success"))
+            if (replyResult?.Trim() == "Y")
                 return Ok(ApiResponse<string>.SuccessResponse(null, replyResult));
             return BadRequest(ApiResponse<string>.ErrorResponse(replyResult, 400));
         }

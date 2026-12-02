@@ -520,6 +520,7 @@
 
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
 import { RefreshCw, AlertCircle, CheckCircle, ShieldPlus, X, Volume2 } from 'lucide-react';
+import agent from '../../lib/api/agent';
 
 const Captcha = forwardRef(({
     label = 'Captcha Verification',
@@ -543,7 +544,7 @@ const Captcha = forwardRef(({
     voicePitch = 1, // Voice pitch (0 to 2)
 }, ref) => {
     const [captchaValue, setCaptchaValue] = useState('');
-    const [captchaAnswer, setCaptchaAnswer] = useState('');
+    const [captchaId, setCaptchaId] = useState('');
     const [userInput, setUserInput] = useState('');
     const [error, setError] = useState(null);
     const [touched, setTouched] = useState(false);
@@ -553,69 +554,69 @@ const Captcha = forwardRef(({
     const canvasRef = useRef(null);
 
     // Generate random alphanumeric string
-    const generateAlphanumeric = () => {
-        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-        let result = '';
-        for (let i = 0; i < length; i++) {
-            result += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
-        return result;
-    };
+    // const generateAlphanumeric = () => {
+    //     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    //     let result = '';
+    //     for (let i = 0; i < length; i++) {
+    //         result += chars.charAt(Math.floor(Math.random() * chars.length));
+    //     }
+    //     return result;
+    // };
 
     // Generate math equation
-    const generateMathEquation = () => {
-        let num1, num2, operator, answer, equation;
+    // const generateMathEquation = () => {
+    //     let num1, num2, operator, answer, equation;
 
-        switch (difficulty) {
-            case 'easy':
-                num1 = Math.floor(Math.random() * 10) + 1;
-                num2 = Math.floor(Math.random() * 10) + 1;
-                operator = Math.random() > 0.5 ? '+' : '-';
-                if (operator === '-' && num1 < num2) {
-                    [num1, num2] = [num2, num1]; // Ensure positive result
-                }
-                answer = operator === '+' ? num1 + num2 : num1 - num2;
-                equation = `${num1} ${operator} ${num2}`;
-                break;
+    //     switch (difficulty) {
+    //         case 'easy':
+    //             num1 = Math.floor(Math.random() * 10) + 1;
+    //             num2 = Math.floor(Math.random() * 10) + 1;
+    //             operator = Math.random() > 0.5 ? '+' : '-';
+    //             if (operator === '-' && num1 < num2) {
+    //                 [num1, num2] = [num2, num1]; // Ensure positive result
+    //             }
+    //             answer = operator === '+' ? num1 + num2 : num1 - num2;
+    //             equation = `${num1} ${operator} ${num2}`;
+    //             break;
 
-            case 'medium':
-                num1 = Math.floor(Math.random() * 20) + 1;
-                num2 = Math.floor(Math.random() * 10) + 1;
-                const ops = ['+', '-', '×'];
-                operator = ops[Math.floor(Math.random() * ops.length)];
-                if (operator === '-' && num1 < num2) {
-                    [num1, num2] = [num2, num1];
-                }
-                answer = operator === '+' ? num1 + num2 : operator === '-' ? num1 - num2 : num1 * num2;
-                equation = `${num1} ${operator} ${num2}`;
-                break;
+    //         case 'medium':
+    //             num1 = Math.floor(Math.random() * 20) + 1;
+    //             num2 = Math.floor(Math.random() * 10) + 1;
+    //             const ops = ['+', '-', '×'];
+    //             operator = ops[Math.floor(Math.random() * ops.length)];
+    //             if (operator === '-' && num1 < num2) {
+    //                 [num1, num2] = [num2, num1];
+    //             }
+    //             answer = operator === '+' ? num1 + num2 : operator === '-' ? num1 - num2 : num1 * num2;
+    //             equation = `${num1} ${operator} ${num2}`;
+    //             break;
 
-            case 'hard':
-                num1 = Math.floor(Math.random() * 50) + 10;
-                num2 = Math.floor(Math.random() * 12) + 1;
-                const hardOps = ['+', '-', '×', '÷'];
-                operator = hardOps[Math.floor(Math.random() * hardOps.length)];
-                if (operator === '÷') {
-                    // Ensure division results in whole number
-                    num1 = num2 * (Math.floor(Math.random() * 10) + 1);
-                    answer = num1 / num2;
-                } else if (operator === '-' && num1 < num2) {
-                    [num1, num2] = [num2, num1];
-                } else {
-                    answer = operator === '+' ? num1 + num2 : operator === '×' ? num1 * num2 : num1 - num2;
-                }
-                equation = `${num1} ${operator} ${num2}`;
-                break;
+    //         case 'hard':
+    //             num1 = Math.floor(Math.random() * 50) + 10;
+    //             num2 = Math.floor(Math.random() * 12) + 1;
+    //             const hardOps = ['+', '-', '×', '÷'];
+    //             operator = hardOps[Math.floor(Math.random() * hardOps.length)];
+    //             if (operator === '÷') {
+    //                 // Ensure division results in whole number
+    //                 num1 = num2 * (Math.floor(Math.random() * 10) + 1);
+    //                 answer = num1 / num2;
+    //             } else if (operator === '-' && num1 < num2) {
+    //                 [num1, num2] = [num2, num1];
+    //             } else {
+    //                 answer = operator === '+' ? num1 + num2 : operator === '×' ? num1 * num2 : num1 - num2;
+    //             }
+    //             equation = `${num1} ${operator} ${num2}`;
+    //             break;
 
-            default:
-                num1 = Math.floor(Math.random() * 10) + 1;
-                num2 = Math.floor(Math.random() * 10) + 1;
-                answer = num1 + num2;
-                equation = `${num1} + ${num2}`;
-        }
+    //         default:
+    //             num1 = Math.floor(Math.random() * 10) + 1;
+    //             num2 = Math.floor(Math.random() * 10) + 1;
+    //             answer = num1 + num2;
+    //             equation = `${num1} + ${num2}`;
+    //     }
 
-        return { equation, answer: answer.toString() };
-    };
+    //     return { equation, answer: answer.toString() };
+    // };
 
     // Draw captcha on canvas
     const drawCaptcha = (text, isMath = false) => {
@@ -690,29 +691,48 @@ const Captcha = forwardRef(({
     };
 
     // Initialize captcha
-    const refreshCaptcha = () => {
-        let actualType = type;
-        if (type === 'both') {
-            actualType = Math.random() > 0.5 ? 'alphanumeric' : 'math';
-            setCurrentType(actualType);
-        }
 
-        if (actualType === 'math') {
-            const { equation, answer } = generateMathEquation();
-            setCaptchaValue(equation);
-            setCaptchaAnswer(answer);
-            drawCaptcha(equation, true);
-        } else {
-            const alphanumeric = generateAlphanumeric();
-            setCaptchaValue(alphanumeric);
-            setCaptchaAnswer(alphanumeric);
-            drawCaptcha(alphanumeric, false);
-        }
+    const refreshCaptcha = async () => {
+        try {
+            setError(null);
+            setUserInput('');
+            setTouched(false);
+            setCaptchaId('');
+            setCaptchaValue('');
+            setCurrentType('math');
 
-        setUserInput('');
-        setError(null);
-        setTouched(false);
+            const response = await agent.get('api/Captcha/Generate');
+
+            const data = response.data?.data ?? response.data;
+
+            const newCaptchaId = data?.captchaId ?? data?.CaptchaId;
+            const question = data?.question ?? data?.Question;
+
+            if (!newCaptchaId || !question) {
+                throw new Error(
+                    `Invalid CAPTCHA response: ${JSON.stringify(data)}`
+                );
+            }
+
+            setCaptchaId(newCaptchaId);
+            setCaptchaValue(question);
+
+            onChange?.('', newCaptchaId);
+
+        } catch (err) {
+            console.error(
+                'CAPTCHA generation failed:',
+                err.response?.status,
+                err.response?.data || err.message
+            );
+
+            setCaptchaId('');
+            setCaptchaValue('');
+            setError('Unable to load CAPTCHA. Please refresh.');
+            setTouched(true);
+        }
     };
+
 
     // Initialize on mount
     useEffect(() => {
@@ -724,24 +744,38 @@ const Captcha = forwardRef(({
         refresh: () => {
             refreshCaptcha();
         },
-    validate: async () => {
-        setTouched(true);
-        const validationError = await validateCaptcha(userInput);
-        setError(validationError);
 
-        if (onValidationChange) {
-            onValidationChange(name, validationError, label);
-        }
+        validate: async () => {
+            setTouched(true);
 
-        return !validationError;
-    }
+            const validationError = await validateCaptcha(userInput);
+
+            setError(validationError);
+
+            if (onValidationChange) {
+                onValidationChange(name, validationError, label);
+            }
+
+            return !validationError;
+        },
+
+        getCaptchaData: () => ({
+            captchaId: captchaId,
+            answer: userInput
+        })
     }));
 
     // Redraw when captcha value changes
     useEffect(() => {
-        if (captchaValue) {
-            drawCaptcha(captchaValue, currentType === 'math');
-        }
+        if (!captchaValue || !canvasRef.current) return;
+
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext('2d');
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        drawCaptcha(captchaValue, currentType === 'math');
+
     }, [captchaValue, currentType]);
 
     // Run validation
@@ -777,42 +811,76 @@ const Captcha = forwardRef(({
             return 'Please enter captcha.';
         }
 
-        const userAnswer = caseSensitive ? value.trim() : value.trim().toLowerCase();
-        const correctAnswer = caseSensitive ? captchaAnswer : captchaAnswer.toLowerCase();
-
-        if (userAnswer !== correctAnswer) {
-            return 'Captcha is incorrect. Please try again.';
+        if (!captchaId) {
+            return 'CAPTCHA is not loaded. Please refresh.';
         }
 
-        // Run additional validators
-        const validationError = await runValidation(value);
-        return validationError;
+        try {
+            setIsValidating(true);
+
+            const response = await agent.post('api/Captcha/Verify', {
+                captchaId: captchaId,
+                answer: value.trim()
+            });
+
+            const data = response.data?.data ?? response.data;
+
+            const isValid = data?.valid ?? data?.Valid;
+            const message = data?.message ?? data?.Message;
+
+            if (!isValid) {
+                const errorMessage = "Incorrect CAPTCHA. Please try again.";
+
+                setUserInput("");
+
+                if (onChange) {
+                    onChange("", captchaId);
+                }
+
+                // Generate a new CAPTCHA
+                await refreshCaptcha();
+
+                // Show the incorrect CAPTCHA message
+                setTouched(true);
+                setError(errorMessage);
+
+                return errorMessage;
+            }
+
+            // Run existing additional validators
+            const validationError = await runValidation(value);
+
+            return validationError;
+
+        } catch (error) {
+            console.error('CAPTCHA verification failed:', error);
+
+            return 'Unable to verify captcha. Please try again.';
+        } finally {
+            setIsValidating(false);
+        }
     };
 
     // Handle input change
-    const handleChange = async (e) => {
+    const handleChange = (e) => {
         const value = e.target.value;
+
         setUserInput(value);
 
         if (onChange) {
-            onChange(value);
+            onChange(value, captchaId);
         }
 
         if (touched) {
-            const validationError = await validateCaptcha(value);
-            setError(validationError);
-
-            if (onValidationChange) {
-                onValidationChange(name, validationError, label);
-            }
+            setError(null);
         }
     };
-
     // Handle blur
     const handleBlur = async () => {
         setTouched(true);
 
         const validationError = await validateCaptcha(userInput);
+
         setError(validationError);
 
         if (onValidationChange) {
@@ -835,7 +903,7 @@ const Captcha = forwardRef(({
         setTouched(false);
 
         if (onChange) {
-            onChange('');
+            onChange('', captchaId);
         }
 
         if (onValidationChange) {
@@ -1035,7 +1103,7 @@ const Captcha = forwardRef(({
             </div>
 
             {/* Helper Text or Error Message */}
-            {(helperText || showError) && (
+            {(helperText || showError || error) && (
                 <div className="mt-1 text-sm">
                     {showError ? (
                         <p className="text-red-600 flex items-center gap-1">

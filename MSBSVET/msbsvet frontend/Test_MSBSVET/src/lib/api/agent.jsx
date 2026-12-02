@@ -41,7 +41,7 @@ const hardLogout = () => {
   sessionStorage.setItem("OPEN_LOGIN_POPUP", "true");
   // redirect to home
   //window.location.href = ASPXbaseURL;
-  window.location.replace("/React/Public/Home");
+  window.location.replace("/Public/Home");
 };
 const showHttpError = ({ status, data }) => {
   console.error("HTTP Error:", {
@@ -68,6 +68,10 @@ const PUBLIC_APIS = [
   // is treated the same as the other public/auth endpoints above and does NOT
   // trigger hardLogout() on an already-anonymous session.
   "/api/account/auto-login",
+
+  "/api/captcha/generate",
+  "/api/captcha/verify",
+  "/api/captcha/validate",
 ];
 const isPublicApi = (url = "") => {
   return PUBLIC_APIS.some((api) =>
@@ -86,7 +90,22 @@ agent.interceptors.request.use(async (config) => {
 
   //let token = localStorage.getItem("token");
   let token = getAccessToken();
+
+  const isCaptchaApi = [
+    "/api/captcha/generate",
+    "/api/captcha/verify",
+    "/api/captcha/validate",
+  ].some((api) =>
+    config.url?.toLowerCase().includes(api)
+  );
+
   const isAutoLogin = config?.url?.includes("api/Account/auto-login");
+
+  // CAPTCHA APIs should work without an authentication token.
+  if (isCaptchaApi) {
+    delete config.headers.Authorization;
+    token = null;
+  }
 
   if (token == null && isAutoLogin) {
     token = config?.data?.jwtToken ?? null;
@@ -149,7 +168,7 @@ agent.interceptors.request.use(async (config) => {
 
 agent.interceptors.response.use(
   async (response) => {
-    
+
 
     // if (response.headers["x-encrypted"] === "true") {
     //   const { cipherText } = response.data;
@@ -162,19 +181,18 @@ agent.interceptors.response.use(
     //   response.data = JSON.parse(decryptedJson);
     // }
     if (
-  response.headers["x-encrypted"] === "true" &&
-  response.data?.cipherText
-)
-{
-    const { cipherText } = response.data;
+      response.headers["x-encrypted"] === "true" &&
+      response.data?.cipherText
+    ) {
+      const { cipherText } = response.data;
 
-    const key = response.config.__aesKey;
-    const iv = response.config.__aesIv;
+      const key = response.config.__aesKey;
+      const iv = response.config.__aesIv;
 
-    const decryptedJson = aesDecrypt(cipherText, key, iv);
+      const decryptedJson = aesDecrypt(cipherText, key, iv);
 
-    response.data = JSON.parse(decryptedJson);
-}
+      response.data = JSON.parse(decryptedJson);
+    }
 
     return response;
   },
@@ -216,24 +234,23 @@ agent.interceptors.response.use(
     //   }
     // }
     if (
-    response &&
-    response.headers?.["x-encrypted"] === "true" &&
-    response.data?.cipherText
-)
-{
-    const decrypted = aesDecrypt(
+      response &&
+      response.headers?.["x-encrypted"] === "true" &&
+      response.data?.cipherText
+    ) {
+      const decrypted = aesDecrypt(
         response.data.cipherText,
         originalRequest.__aesKey,
         originalRequest.__aesIv
-    );
+      );
 
-    try {
+      try {
         response.data = JSON.parse(decrypted);
-    } catch {
+      } catch {
         response.data = { message: decrypted };
+      }
     }
-}
-    
+
     if (response.status === 401) {
       if (!isPublicApi(originalRequest?.url)) {
         hardLogout();

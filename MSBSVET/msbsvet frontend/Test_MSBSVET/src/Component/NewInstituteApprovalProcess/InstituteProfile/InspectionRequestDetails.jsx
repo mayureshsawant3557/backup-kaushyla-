@@ -1057,7 +1057,7 @@ const InspectionRequest = () => {
     const top = (window.screen.height - popupHeight) / 2;
 
     const popup = window.open(
-      `${window.location.origin}/React/InspectionApplication?P1=${instituteId}&P2=${loginID}`,
+      `${window.location.origin}/InspectionApplication?P1=${instituteId}&P2=${loginID}`,
       "InspectionApplication",
       `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`,
     );

@@ -47,8 +47,6 @@
 import IconTooltip from "./TooltipComponent";
 
 const FormComponent = ({
-  id,
-  name,
   label,
   type = "text",
   value,
@@ -81,11 +79,9 @@ const FormComponent = ({
     onChange(out);
   };
 
-  const fieldId = id || name;
-
   return (
     <div className={`mb-2 ${extraClass}`}>
-      <label className="mb-1 block text-sm font-medium text-gray-700" htmlFor={fieldId}>
+      <label className="mb-1 block text-sm font-medium text-gray-700">
         {label} {required && <span className="text-red-500">*</span>}
         {tooltip && (
           <IconTooltip
@@ -99,9 +95,6 @@ const FormComponent = ({
 
       {isSelect ? (
         <select
-          id={fieldId}
-          name={name}
-          data-testid={name || id}
           value={value}
           onChange={(e) => onChange?.(e.target.value)}
           className={`${baseInputStyle} ${errorStyle}`}
@@ -116,9 +109,6 @@ const FormComponent = ({
         </select>
       ) : (
         <input
-          id={fieldId}
-          name={name}
-          data-testid={name || id}
           type={type}
           value={value}
           onChange={handleChange}

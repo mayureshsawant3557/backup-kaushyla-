@@ -147,7 +147,7 @@ namespace Portal.Data
         {
             var param = new Dictionary<string, object>();
             param.Add("@BatchID", BatchID);
-            //param.Add("@SubjectType", SubjectType);
+            param.Add("@SubjectType", SubjectType);
 
             return _dbAccess.GetDataSet("Exam_GetCandidateForAttendanceByBatchID", param);
         }
@@ -326,7 +326,7 @@ namespace Portal.Data
         public DataSet CandidatePrintResultCertificate(Int64 CandidateID, Int64 ApplicationID, Int32 ExaminationID, string IsResultFresh)
         {
             var param = new Dictionary<string, object>();
-            param.Add("@CandidateID", CandidateID);
+            //param.Add("@CandidateID", CandidateID);
             param.Add("@ApplicationID", @ApplicationID);
             param.Add("@ExaminationID", @ExaminationID);
             //param.Add("@IsResultFresh", IsResultFresh);   // added for test 
@@ -997,6 +997,7 @@ namespace Portal.Data
 
             param.Add("@ExaminationName", entity.ExaminationName);
             param.Add("@ExaminatioYearID", entity.ExaminatioYearID);
+            param.Add("@ExamCourseDuration", entity.ExamCourseDuration);
             param.Add("@HallTicketDate", entity.HallTicketDate);
             param.Add("@ResultExaminationName", entity.ResultExaminationName);
             param.Add("@ExamTypeID", entity.ExamTypeID);
@@ -1006,10 +1007,83 @@ namespace Portal.Data
             param.Add("@ID", entity.ID);
             param.Add("@IsUpdate", entity.IsUpdate);
 
-            return _dbAccess.ExecuteScalar("InsertMasterExamination",param ).ToString();
+            return _dbAccess.ExecuteScalar("InsertMasterExamination", param).ToString();
+        }
+
+        public DataSet GetTwoYearResultStatus(Int32 UserTypeID, Int32 ExamTypeID, Int32 ExaminationID, Int32 MarksSubmissionStatus, Int64 InstituteID, Int64 EvaluationCenterID, Int64 CourseID, string SubjectCode, Int32 SubjectTypeID, string UserLoginID, Int32 DistrictID)
+        {
+            var param = new Dictionary<string, object>();
+            param.Add("@UserTypeID", UserTypeID);
+            param.Add("@ExamTypeID", ExamTypeID);
+            param.Add("@ExaminationID", ExaminationID);
+
+            param.Add("@MarksSubmissionStatus", MarksSubmissionStatus);
+            param.Add("@InstituteID", InstituteID);
+            param.Add("@EvaluationCenterID", EvaluationCenterID);
+            param.Add("@CourseID", CourseID);
+            param.Add("@SubjectCode", SubjectCode);
+            param.Add("@SubjectTypeID", SubjectTypeID);
+            param.Add("@UserLoginID", UserLoginID);
+            param.Add("@DistrictID", DistrictID);
+            return _dbAccess.GetDataSet("Exam_Get2ndYearResultStatus", param);
+        }
+        public DataSet GetSixMonthOneYearResultStatus(Int32 UserTypeID, Int32 ExamTypeID, Int32 ExaminationID, Int32 MarksSubmissionStatus, Int64 InstituteID, Int64 EvaluationCenterID, Int64 CourseID, string SubjectCode, Int32 SubjectTypeID, string UserLoginID, Int32 DistrictID)
+        {
+            var param = new Dictionary<string, object>();
+            param.Add("@UserTypeID", UserTypeID);
+            param.Add("@ExamTypeID", ExamTypeID);
+            param.Add("@ExaminationID", ExaminationID);
+
+            param.Add("@MarksSubmissionStatus", MarksSubmissionStatus);
+            param.Add("@InstituteID", InstituteID);
+            param.Add("@EvaluationCenterID", EvaluationCenterID);
+            param.Add("@CourseID", CourseID);
+            param.Add("@SubjectCode", SubjectCode);
+            param.Add("@SubjectTypeID", SubjectTypeID);
+            param.Add("@UserLoginID", UserLoginID);
+            param.Add("@DistrictID", DistrictID);
+
+            return _dbAccess.GetDataSet("Exam_Get6Months_1YearResultStatus", param);
+        }
+        public DataTable GetAdmissionYearByExaminationID(Int32 ExaminationID)
+        {
+            var param = new Dictionary<string, object>();
+            param.Add("@ExaminationID", ExaminationID);
+            return _dbAccess.GetDataTable("Exam_GetAdmissionYearByExaminationID", param);
+        }
+        public DataSet GetInstituteCourseResultSummary(Int32 UserTypeID, Int32 ExamTypeID, Int32 ExaminationID, Int64 InstituteID, Int64 CourseID, string UserLoginID, Int32 DistrictID, Int32 MarksSubmissionStatus)
+        {
+            var param = new Dictionary<string, object>();
+            param.Add("@UserTypeID", UserTypeID);
+            param.Add("@ExamTypeID", ExamTypeID);
+            param.Add("@ExaminationID", ExaminationID);
+            param.Add("@InstituteID", InstituteID);
+            param.Add("@CourseID", CourseID);
+            param.Add("@UserLoginID", UserLoginID);
+            param.Add("@DistrictID", DistrictID);
+            param.Add("@MarksSubmissionStatus", MarksSubmissionStatus);
+            return _dbAccess.GetDataSet("Exam_GetInstituteCourseResultSummary", param);
+        }
+
+
+        public DataTable GetExaminationWiseRegularRepeaterCount(Int32 ExaminationID1)
+        {
+            var param = new Dictionary<string, object>();
+            param.Add("@ExaminationID1", ExaminationID1);
+
+            return _dbAccess.GetDataTable(
+                "Exam_GetExaminationWiseRegularRepeaterCount",
+                param
+            );
+        }
+        public DataTable GetCourseByCollegeIDExamID(Int32 ExaminationID, Int64 InstituteID)
+        {
+            var param = new Dictionary<string, object>();
+            param.Add("@CollegeID", InstituteID);
+            param.Add("@ExamID", ExaminationID);
+            return _dbAccess.GetDataTable("Exam_GetCourseByCollegeIDExamID", param);
         }
     }
 
 
-
-}
+    }

@@ -31,3 +31,4 @@ export const GetIsActivityValid = `${baseURL}/Base/GetIsActivityValid`;
 export const aadhaarVerification = `${baseURL}/api/AadhaarVerification/verify`;
 export const aadhaarReVerification = `${baseURL}/api/AadhaarVerification/reverify`;
 export const GetMasterPromotingType = `${baseURL}/Base/GetMasterPromotingType`;
+export const GetCanStaffProfileDetails = `${baseURL}/Base/GetCanStaffProfileDetails`;

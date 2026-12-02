@@ -19,11 +19,13 @@ import Swal from "sweetalert2";
 import { ThemeContext } from "../../Context/ThemeContext";
 import { GetCandidateName } from "../../../Endpoints_All/Base/masterData";
 import { useAuth } from "../../../Hooks/AuthContext";
+import { getDeviceIP } from "../../../utils/CommonHelper";
 
 const PrintAdmissionConfirmationSlipPage = () => {
   const { startLoading, stopLoading } = useLoading();
   const { color } = useContext(ThemeContext);
-   const {userInfo} = useAuth();
+  const { userInfo } = useAuth();
+  const [ipAddress, setIpAddress] = useState("0.0.0.0");
   const [state, setState] = useState({
     applicationNumber: "",
     searchResults: [],
@@ -43,9 +45,22 @@ const PrintAdmissionConfirmationSlipPage = () => {
   };
 
   useEffect(() => {
-    getInstituteId();
-  
+    window.scrollTo(0, 0);
   }, []);
+
+  useEffect(() => {
+    getInstituteId();
+    fetchIP();
+
+  }, []);
+
+  const fetchIP = async () => {
+    try {
+      const ip = await getDeviceIP();
+      setIpAddress(ip);
+    } catch (err) {
+    }
+  };
 
   const getInstituteId = async () => {
     try {
@@ -116,8 +131,8 @@ const PrintAdmissionConfirmationSlipPage = () => {
       });
 
       const responseData = response.data?.Data || response.data;
- 
-      
+
+
 
       if (responseData?.length > 0) {
         const transformedData = responseData.map((item, index) => ({
@@ -131,7 +146,7 @@ const PrintAdmissionConfirmationSlipPage = () => {
           applicationDate: item.ApplicationDate || "N/A",
           mobileNo: item.MobileNo || "N/A",
           proceedUrl: item.ProceedURL || "",
-           applicationID: item.ApplicationID || 0, 
+          applicationID: item.ApplicationID || 0,
           courseID: item.CourseID,
           roundID: item.RoundID || 1,
           candidateID: item.CandidateID || 0,
@@ -166,11 +181,14 @@ const PrintAdmissionConfirmationSlipPage = () => {
 
   const getApplicationID = async (applicationDisplayID) => {
     try {
+      const cleanedApplicationID =
+        applicationDisplayID?.trim();
+
       const response = await agent.get(
         getApplicationIDByApplicationIDDisplay,
         {
           params: {
-            ApplicationIDDisplay: applicationDisplayID
+            ApplicationIDDisplay: cleanedApplicationID
           }
         }
       );
@@ -215,9 +233,10 @@ const PrintAdmissionConfirmationSlipPage = () => {
   };
 
   const handleSearch = async () => {
-    const { applicationNumber } = state;
+    const applicationNumber =
+      state.applicationNumber.trim();
 
-    if (!applicationNumber.trim()) {
+    if (!applicationNumber) {
       updateState({
         filteredResults: [],
         selectedApplication: null,
@@ -235,7 +254,6 @@ const PrintAdmissionConfirmationSlipPage = () => {
     });
 
     try {
-      const searchTerm = applicationNumber.trim().toLowerCase();
 
       const applicationID = await getApplicationID(applicationNumber);
 
@@ -250,7 +268,7 @@ const PrintAdmissionConfirmationSlipPage = () => {
       const candidateID = await fetchCandidateIDByApplication(applicationID);
       const candidateName =
         await fetchCandidateName(candidateID);
-      debugger;
+
       const response = await agent.get(getReportingDetails, {
         params: {
           candidateID,
@@ -264,7 +282,7 @@ const PrintAdmissionConfirmationSlipPage = () => {
       });
 
       const data = response.data?.Data || response.data;
-      
+
 
       if (data && data.length > 0) {
         const transformedData = data.map((item, index) => ({
@@ -377,7 +395,8 @@ const PrintAdmissionConfirmationSlipPage = () => {
         RoundID: item.roundID,
         UserLoginID: userLoginId,
         ReportingStatus: "Y",
-        Flag: "PrintAdmissionLetter"
+        Flag: "PrintAdmissionLetter",
+        CreatedByIPAddress: ipAddress
       };
 
       const response = await agent.get(getAdmissionSummary, { params });
@@ -432,7 +451,8 @@ const PrintAdmissionConfirmationSlipPage = () => {
           originalSubmitted: doc.IsOrignalSubmittedDisplay || doc.IsOrignalDocumentSubmitted || "No"
         })) : [],
         printedBy: userInfo?.UserName || userLoginId || "",
-        printedOn: new Date().toLocaleString()
+        printedOn: new Date().toLocaleString(),
+
       };
     } catch (error) {
       console.error("Error fetching admission summary:", error);
@@ -508,79 +528,123 @@ const PrintAdmissionConfirmationSlipPage = () => {
     );
 
     if (!printWindow) {
-      Swal.fire("Popup Blocked", "Please allow popups for this website.", "warning");
+      Swal.fire(
+        "Popup Blocked",
+        "Please allow popups for this website.",
+        "warning"
+      );
       return false;
     }
 
-    // Get the rendered HTML of the PrintAdmissionLetter component
-    const printContent = await getPrintHTML(printData);
+    try {
+      // Get the rendered HTML of the PrintAdmissionLetter component
+      const printContent = await getPrintHTML(printData);
 
-    // Get all styles from the parent page
-    const allStyles = getAllStyles();
+      // Get all styles from the parent page
+      const allStyles = getAllStyles();
 
-    // Write to the new window with all styles included
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Admission Confirmation Slip</title>
-          <meta charset="UTF-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-          <script src="https://cdn.tailwindcss.com"></script>
-          <style>
-            /* Preserve all original styles */
-            ${allStyles}
-            
-            /* Additional print-specific styles */
-            @media print {
-              body {
-                margin: 0;
-                padding: 20px;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-              }
-              .no-print {
-                display: none !important;
-              }
-              button {
-                display: none !important;
-              }
-            }
-            
-            /* Ensure proper page breaks */
-            .page-break {
-              page-break-before: always;
-            }
-            
-            /* Preserve your original title sizes */
-            h1, .text-3xl, .text-4xl, .text-5xl {
-              font-size: inherit;
-            }
-          </style>
-        </head>
-        <body style="margin: 0; padding: 20px; background: white;">
-          <div class="print-container" style="max-width: 1200px; margin: 0 auto;">
-            ${printContent}
-          </div>
-          <script>
-            // Auto-trigger print after content loads
-            window.onload = function() {
-              setTimeout(function() {
-                window.print();
-              }, 500);
-            };
-            
-            // Optional: Close after print (uncomment if needed)
-            // window.onafterprint = function() {
-            //   window.close();
-            // };
-          </script>
-        </body>
-      </html>
-    `);
+      const html = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Admission Confirmation Slip</title>
 
-    printWindow.document.close();
-    return true;
+                <meta charset="UTF-8" />
+                <meta
+                    name="viewport"
+                    content="width=device-width, initial-scale=1.0"
+                />
+
+                <base href="${window.location.origin}/" />
+
+                <style>
+                    ${allStyles}
+
+                    @media print {
+                        body {
+                            margin: 0;
+                            padding: 20px;
+                            -webkit-print-color-adjust: exact !important;
+                            print-color-adjust: exact !important;
+                        }
+
+                        .no-print {
+                            display: none !important;
+                        }
+
+                        button {
+                            display: none !important;
+                        }
+                    }
+
+                    .page-break {
+                        page-break-before: always;
+                    }
+
+                    h1,
+                    .text-3xl,
+                    .text-4xl,
+                    .text-5xl {
+                        font-size: inherit;
+                    }
+                </style>
+            </head>
+
+            <body
+                style="
+                    margin: 0;
+                    padding: 20px;
+                    background: white;
+                "
+            >
+                <div
+                    class="print-container"
+                    style="
+                        max-width: 1200px;
+                        margin: 0 auto;
+                    "
+                >
+                    ${printContent}
+                </div>
+
+                <script>
+                    window.onload = function () {
+                        setTimeout(function () {
+                            window.print();
+                        }, 500);
+                    };
+                </script>
+            </body>
+            </html>
+        `;
+
+      // Create a Blob containing the complete print page
+      const blob = new Blob(
+        [html],
+        { type: "text/html" }
+      );
+
+      // Create a URL for the Blob
+      const blobUrl = URL.createObjectURL(blob);
+
+      // Load the Blob URL into the popup
+      printWindow.location.href = blobUrl;
+
+      return true;
+
+    } catch (error) {
+      console.error("Error preparing print window:", error);
+
+      printWindow.close();
+
+      Swal.fire(
+        "Print Error",
+        "Unable to prepare the admission confirmation slip.",
+        "error"
+      );
+
+      return false;
+    }
   };
 
   const handlePrintClick = async (item) => {
@@ -633,13 +697,13 @@ const PrintAdmissionConfirmationSlipPage = () => {
     if (column.key === 'serialNumber') return rowIndex + 1;
     if (column.key === 'action') {
       return (
-      <button
-                onClick={() => handlePrintClick(item)}
-                disabled={state.loadingPrint}
-                className="inline-flex items-center px-5 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 transition-colors disabled:bg-blue-400 whitespace-nowrap"
-                style={{ minWidth: '110px' }}
-              >
-                <Printer size={16} className="mr-1" />
+        <button
+          onClick={() => handlePrintClick(item)}
+          disabled={state.loadingPrint}
+          className="inline-flex items-center px-5 py-2 bg-blue-600 text-white text-sm rounded hover:bg-blue-700 transition-colors disabled:bg-blue-400 whitespace-nowrap"
+          style={{ minWidth: '110px' }}
+        >
+          <Printer size={16} className="mr-1" />
           Print Confirmation Letter
         </button>
       );
@@ -692,7 +756,7 @@ const PrintAdmissionConfirmationSlipPage = () => {
                 <input
                   type="text"
                   value={state.applicationNumber}
-                  onChange={(e) => updateState({ applicationNumber: e.target.value })}
+                  onChange={(e) => updateState({ applicationNumber: e.target.value.trim() })}
                   onKeyPress={handleKeyPress}
                   placeholder="Enter application form number"
                   className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 uppercase"

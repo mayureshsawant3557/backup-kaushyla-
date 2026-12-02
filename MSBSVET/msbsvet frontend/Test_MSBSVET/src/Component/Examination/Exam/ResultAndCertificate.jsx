@@ -265,7 +265,6 @@ const ResultAndCertificate = () => {
   const loadInstituteUserCourses = async () => {
     setCourseLoading(true);
     try {
-      debugger;
       const instituteCode = userInfo?.UserLoginID ;
       const instituteRes  = await agent.get("/Base/GetInstituteIDByInstituteCode", {
         params: { InstituteCode: instituteCode },
@@ -448,7 +447,6 @@ const handleSessionChange = (value) => {
 
   // ── Search ────────────────────────────────────────────────────────────────
   const handleSearch = async () => {
-    debugger;
     const errors = [];
     const newDropdownErrors = {
       examTypeId:  false,
@@ -476,7 +474,6 @@ const handleSessionChange = (value) => {
       let res;
 
       if (typeId === 61) {
-        debugger;
         // ── Institute User UNCHANGED ──────────────────────────────────────
         const instituteCode = userInfo?.UserLoginID ;
         const instituteRes  = await agent.get("/Base/GetInstituteIDByInstituteCode", {
@@ -597,7 +594,7 @@ const handleSessionChange = (value) => {
     try {
       SwalHelper.loading("Downloading...", "Please wait.");
 
-      const isResultFresh = "F";
+      const isResultFresh = item?.IsResultFresh || "F";
       let apiUrl  = "";
       let payload = {};
 

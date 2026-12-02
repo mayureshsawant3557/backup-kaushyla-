@@ -159,6 +159,7 @@ const ResultCorrection = () => {
             const candidateResults = response?.data?.Data;
             setShowresultList(true);
             setResultData(response?.data?.Data || []);
+            
         } else {
             Swal.fire({
                 icon: 'error',
@@ -214,12 +215,12 @@ const handleSubjectDocumentUpload = (uploadData, rowId) => {
 }
 
     const renderResultViewCell = (item, column) => {
-        console.log('---------------', item);
         
 if (column.key === 'View') {
     const docKey = item.ExamMarksDetilID ?? item.ID; // pick whichever is reliably unique
+    
     return (
-        item?.UploadedDocumentPath != null ? (
+        item?.UploadedDocumentPath != null && item?.UploadedDocumentPath!='' ? (
             <div className="flex gap-2 justify-center">
                 <FileSpreadsheet className="cursor-pointer text-blue-500" size={20} onClick={() => handleDocumentView(item?.UploadedDocumentPath, 'UploadedDocument')} />
             </div>
@@ -429,14 +430,15 @@ setSubjectDocuments(existingDocs);
 
         try {
 
-            const rawDob = resultData[0]?.DateofBirth ?? '';
-            let formattedDob = '';
-            if (rawDob) {
-                const dateObj = new Date(rawDob);
-                formattedDob = !isNaN(dateObj)
-                    ? dateObj.toLocaleDateString("en-GB")
-                    : rawDob;
-            }
+            // const rawDob = resultData[0]?.DateofBirth ?? '';
+            // let formattedDob = '';
+            // if (rawDob) {
+            //     const dateObj = new Date(rawDob);
+            //     formattedDob = !isNaN(dateObj)
+            //         ? dateObj.toLocaleDateString("en-GB")
+            //         : rawDob;
+            // }
+            const formattedDob = (resultData[0]?.DateofBirth ?? '').split('T')[0];
 
             const payload = {
                 userLoginID: userLoginID,
@@ -689,32 +691,70 @@ marks: editResultData.map(item => {
                     <div className="grid md:grid-cols-3 gap-6 mb-4 items-start">
                         {/* Upload Photo Section */}
                         <div className="col-span-1 flex flex-col items-center p-4 border rounded-lg bg-gray-50">
-                            <UploadPhoto
-                                photo={resultData[0]?.CandidatePhoto || ""}
-                                onPhotoChange={handlePhotoUpload}
-                                userTypeId={userTypeID}
-                                userLoginID={userLoginID}
-                                id="candidate_photo"
-                                buttonText="Upload Photo"
-                                allowedFileTypes="jpg, jpeg, png"
-                                maxFileSize="2 MB"
-                                uniquefilepath={resultData[0]?.CandidatePhoto || ""}
-                            />
-                        </div>
+    <label className="text-sm font-medium text-gray-700 mb-2">
+        Candidate Photo
+    </label>
+
+    {/* Show existing or newly uploaded photo */}
+    {(photoData?.filePath || resultData[0]?.CandidatePhoto) && (
+        <img
+            src={photoData?.filePath || resultData[0]?.CandidatePhoto}
+            alt="Candidate Photo"
+            className="w-28 h-32 object-cover border rounded-md mb-3"
+        />
+    )}
+
+    <UploadPdf
+        onFileChange={handlePhotoUpload}
+        userTypeId={userTypeID}
+        userLoginID={userLoginID}
+        id="candidate_photo"
+        buttonText="Upload Photo"
+        label=""
+        allowedFileTypes="jpg, jpeg, png"
+        maxFileSize="2 MB"
+        required={false}
+        showLabel={false}
+        showViewLink={false}
+        // linkName="View Photo"
+        // uniquefilepath={
+        //     photoData?.filePath || resultData[0]?.CandidatePhoto || ""
+        // }
+    />
+</div>
 
                         <div className="col-span-1 flex flex-col items-center p-4 border rounded-lg bg-gray-50">
-                            <UploadPhoto
-                                photo={resultData[0]?.CandidateSign || ""}
-                                onPhotoChange={handleSignUpload}
-                                userTypeId={userTypeID}
-                                userLoginID={userLoginID}
-                                id="candidate_sign"
-                                buttonText="Upload Sign"
-                                allowedFileTypes="jpg, jpeg, png"
-                                maxFileSize="1 MB"
-                                uniquefilepath={resultData[0]?.CandidateSign || ""}
-                            />
-                        </div>
+    <label className="text-sm font-medium text-gray-700 mb-2">
+        Candidate Signature
+    </label>
+
+    {/* Show existing or newly uploaded signature */}
+    {(signData?.filePath || resultData[0]?.CandidateSign) && (
+        <img
+            src={signData?.filePath || resultData[0]?.CandidateSign}
+            alt="Candidate Signature"
+            className="w-36 h-20 object-contain border rounded-md bg-white mb-3"
+        />
+    )}
+
+    <UploadPdf
+        onFileChange={handleSignUpload}
+        userTypeId={userTypeID}
+        userLoginID={userLoginID}
+        id="candidate_sign"
+        buttonText="Upload Sign"
+        label=""
+        allowedFileTypes="jpg, jpeg, png"
+        maxFileSize="1 MB"
+        required={false}
+        showLabel={false}
+        showViewLink={false}
+        // linkName="View Signature"
+        // uniquefilepath={
+        //     signData?.filePath || resultData[0]?.CandidateSign || ""
+        // }
+    />
+</div>
 
                         <div className="col-span-1 flex flex-col items-center justify-center p-4 border rounded-lg bg-gray-50">
                             <label className="text-sm font-medium text-gray-700 mb-2">Common Document <span className="text-red-500">*</span></label>

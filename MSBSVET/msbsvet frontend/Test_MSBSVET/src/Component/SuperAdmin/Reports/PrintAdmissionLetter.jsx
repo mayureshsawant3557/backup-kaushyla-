@@ -13,7 +13,7 @@ const PrintAdmissionLetter = ({ data }) => {
 
     const applicationID = searchParams.get("applicationID");
     const courseID = searchParams.get("courseID");
-    
+
 
     useEffect(() => {
       if (applicationID) {
@@ -174,8 +174,8 @@ const PrintAdmissionLetter = ({ data }) => {
             }}>
               {/* Photo container - 45mm width approx (170px) */}
               <div style={{
-                width: '170px',  // Approximately 45mm at 96 DPI
-                minHeight: '170px',
+                width: '120px',  // Approximately 45mm at 96 DPI
+                minHeight: '120px',
                 // border: '1px solid #000',
                 display: 'flex',
                 alignItems: 'center',
@@ -189,7 +189,7 @@ const PrintAdmissionLetter = ({ data }) => {
                   style={{
                     width: '100%',
                     height: 'auto',
-                    maxHeight: '170px',
+                    maxHeight: '120px',
                     objectFit: 'contain'
                   }}
                   onError={(e) => { e.target.src = '/Images/photo_not_available_large.png'; }}
@@ -497,7 +497,7 @@ const PrintAdmissionLetter = ({ data }) => {
 
   .staff-print-application-form {
       font-family: 'Poppins', sans-serif;
-      padding: 30px;
+      padding: 5px;
       background-color: #fff;
       max-width: 1200px;
       margin: 0 auto;
@@ -517,7 +517,7 @@ const PrintAdmissionLetter = ({ data }) => {
       border: 1px solid #000;
       font-weight: 600;
       color: #000;
-      padding: 6px;
+      padding: 3px;
       text-align: center;
   }
 
@@ -525,7 +525,7 @@ const PrintAdmissionLetter = ({ data }) => {
       border: 1px solid #000;
       vertical-align: middle;
       color: #000;
-      padding: 6px;
+      padding: 3px;
   }
 
   .table {
@@ -599,9 +599,17 @@ const PrintAdmissionLetter = ({ data }) => {
     break-before: page;
   }
 
-  .print-page {
-    min-height: 100vh;
-  }
+ .print-page {
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
+}
+
+.print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+}
   
   ol {
       margin-top: 0;
@@ -698,20 +706,20 @@ const PrintAdmissionLetter = ({ data }) => {
 `}</style>
 
       <div className="staff-print-application-form">
-        <HeaderSection copyType="CANDIDATE COPY" />
-        <PrimaryDetailsTable />
-        <InstituteDetailsTable />
-        <DocumentsTable />
-        <FeesTable />
-        <DeclarationTable />
-        <FooterTable />
-        <SignatureTable />
-        <MarathiFooter />
-
-        <div className="pagebreak"></div>
+        <div className="print-page">
+          <HeaderSection copyType="CANDIDATE COPY" />
+          <PrimaryDetailsTable />
+          <InstituteDetailsTable />
+          <DocumentsTable />
+          <FeesTable />
+          <DeclarationTable />
+          <FooterTable />
+          <SignatureTable />
+          <MarathiFooter />
+        </div>
 
         {data?.userTypeId != 91 && (
-          <>
+          <div className="print-page">
             <HeaderSection copyType="INSTITUTE COPY" />
             <PrimaryDetailsTable />
             <InstituteDetailsTable />
@@ -721,7 +729,7 @@ const PrintAdmissionLetter = ({ data }) => {
             <FooterTable />
             <SignatureTable />
             <MarathiFooter />
-          </>
+          </div>
         )}
       </div>
     </div>

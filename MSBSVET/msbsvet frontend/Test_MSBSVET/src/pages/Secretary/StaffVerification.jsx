@@ -316,7 +316,7 @@ const StaffVerification = () => {
     const userLoginID = userInfo?.UserLoginID || "";
 
     window.open(
-      `${window.location.origin}/React/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${userLoginID}`,
+      `${window.location.origin}/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${userLoginID}`,
       "_blank",
       "width=1000,height=750",
     );

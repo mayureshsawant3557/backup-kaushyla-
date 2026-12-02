@@ -6,8 +6,8 @@ import { useLoading } from "../../../Hooks/useLoading";
 import Loader from "../../../Component/formcomponent/Loader";
 import agent from "../../../lib/api/agent";
 import * as XLSX from "xlsx";
-import {
-  reportslist,
+import { useAuth } from "../../../Hooks/AuthContext";
+import {reportslist,
   generateReport,
 } from "../../../Endpoints_All/CMS/academisthan";
 import FilteredTableComponent from "../../../Component/formcomponent/FilteredTableComponent";
@@ -16,7 +16,11 @@ const ReportsList = () => {
   const { color } = useContext(ThemeContext);
   const navigate = useNavigate(); // ADD THIS
   const [reports, setReports] = useState([]);
-  const { startLoading, stopLoading, isLoading } = useLoading();
+    const { startLoading, stopLoading, isLoading } = useLoading();
+
+    const { userInfo } = useAuth();
+    const UserTypeID = userInfo?.UserTypeID;
+
 
   const extractReportID = (htmlString) => {
     const match = htmlString?.match(/ReportID=(\d+)/);
@@ -46,8 +50,6 @@ const ReportsList = () => {
         ReportName: extractReportName(item.ReportName),
         ReportHref: extractHref(item.ReportName),
       }));
-
-      console.log('------------', normalized);
       
 
       setReports(normalized);
@@ -79,8 +81,8 @@ const handleExport = async (reportId, reportName) => {
     startLoading();
 
     // No responseType: "blob" anymore — we want JSON
-    const response = await agent.get(`${generateReport}/${reportId}`);
-
+      const response = await agent.get(`${generateReport}/${reportId}/${UserTypeID}`);
+      
 
     // Adjust this path based on your actual ApiResponse<DataSet> JSON shape
     const dataSet = response?.data?.Data;

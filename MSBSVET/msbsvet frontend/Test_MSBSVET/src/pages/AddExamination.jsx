@@ -8,6 +8,7 @@ import Swal from "sweetalert2";
 import Button from "../Component/base/Button";
 import { useAuth } from "../Hooks/AuthContext";
 import { getDeviceIP } from "../utils/CommonHelper";
+import DropdownSelectComponent from "../Component/formcomponent/DropdownSelectComponent";
 
 const AddExamination = () => {
 
@@ -23,6 +24,7 @@ const AddExamination = () => {
     const [formData, setFormData] = useState({
         ExaminationName: "",
         ExaminatioYearID: "",
+        ExamCourseDuration: "",
         ResultExaminationName: "",
         HallTicketDate: getTodayDate(),
         ExamTypeID: ""
@@ -41,6 +43,7 @@ const AddExamination = () => {
     const [editId, setEditId] = useState(0);
     const [isRepeater, setIsRepeater] = useState(false);
     const [ipAddress, setIpAddress] = useState("0.0.0.0");
+    const [examinationDurations, setExaminationDurations] = useState([]);
     const [defaultDetails, setDefaultDetails] = useState({
         StatementMarksName: "",
         StatementMarksDesignation: "",
@@ -61,6 +64,7 @@ const AddExamination = () => {
         fetchAdmissionYears();
         fetchSignatureAuthorities();
         fetchExamTypes();
+        fetchExaminationDuration();
         fetchIP();
     }, [hasAccess]);
 
@@ -74,10 +78,14 @@ const AddExamination = () => {
     };
 
     useEffect(() => {
-        if (admissionYears.length > 0 && examTypes.length > 0) {
+        if (
+            admissionYears.length > 0 &&
+            examTypes.length > 0 &&
+            examinationDurations.length > 0
+        ) {
             fetchExaminations();
         }
-    }, [admissionYears, examTypes]);
+    }, [admissionYears, examTypes, examinationDurations]);
 
 
     const fetchAdmissionYears = async () => {
@@ -91,14 +99,42 @@ const AddExamination = () => {
                 value: year.YearId,
                 label: year.YearDisplayName
             }));
-         setAdmissionYears(formattedYears);
+            setAdmissionYears(formattedYears);
 
         } catch (error) {
             console.error("Error fetching admission years:", error);
             setAdmissionYears([]);
         }
     };
+    const fetchExaminationDuration = async () => {
+        try {
+            const response = await agent.get(
+                "/api/CMSExam/GetExaminationDuration"
+            );
 
+            console.log("Full response:", response.data);
+
+            const data =
+                response.data?.Data?.Data ??
+                response.data?.Data ??
+                response.data?.data?.Data ??
+                [];
+
+            const formattedDurations = data
+                .filter((item) => item?.Duration)
+                .map((item) => ({
+                    value: item.Duration,
+                    label: item.Duration
+                }));
+
+            console.log("Formatted durations:", formattedDurations);
+
+            setExaminationDurations(formattedDurations);
+        } catch (error) {
+            console.error("Error fetching examination durations:", error);
+            setExaminationDurations([]);
+        }
+    };
     const fetchExamTypes = async () => {
         try {
             const response = await agent.get("/Base/GetExamType");
@@ -114,7 +150,7 @@ const AddExamination = () => {
                 "Error fetching exam types:",
                 error
             );
-         setExamTypes([]);
+            setExamTypes([]);
         }
     };
 
@@ -124,11 +160,11 @@ const AddExamination = () => {
             const response = await agent.get(
                 "/api/Master/GetMasterSignatureAuthorities"
             );
-             const authorities =
+            const authorities =
                 Array.isArray(response.data)
                     ? response.data
                     : response.data?.Data || [];
-                const statementAuthority = authorities.find(
+            const statementAuthority = authorities.find(
                 item =>
                     String(item.SignatureType).toUpperCase() === "S" &&
                     Number(item.IsActive) === 1 &&
@@ -177,25 +213,25 @@ const AddExamination = () => {
             setLoadingExaminations(true);
             const response = await agent.get("/Base/GetExamination");
             const data = Array.isArray(response.data)
-                    ? response.data
-                    : response.data?.Data || [];
+                ? response.data
+                : response.data?.Data || [];
 
             const formattedData = data.map((item) => {
                 const year = admissionYears.find(
                     (y) => Number(y.value) === Number(item.ExaminatioYearID)
                 );
-            const examType = examTypes.find(
+
+                const examType = examTypes.find(
                     (e) => Number(e.value) === Number(item.ExamTypeID)
                 );
 
                 return {
                     ...item,
-
                     ExaminatioYear:
                         year?.label || item.ExaminatioYearID,
-
                     ExamType:
-                        examType?.label || item.ExamTypeID
+                        examType?.label || item.ExamTypeID,
+                    ExamCourseDuration: item.ExamCourseDuration || ""
                 };
             });
 
@@ -261,6 +297,7 @@ const AddExamination = () => {
         setFormData({
             ExaminationName: "",
             ExaminatioYearID: "",
+            ExamCourseDuration: "",
             ResultExaminationName: "",
             HallTicketDate: getTodayDate(),
             ExamTypeID: ""
@@ -278,6 +315,7 @@ const AddExamination = () => {
         setFormData({
             ExaminationName: row.ExaminationName ?? "",
             ExaminatioYearID: row.ExaminatioYearID ?? "",
+            ExamCourseDuration: row.ExamCourseDuration ?? "",
             ResultExaminationName: row.ResultExaminationName ?? "",
             HallTicketDate: row.HallTicketDate
                 ? String(row.HallTicketDate).substring(0, 10)
@@ -305,23 +343,32 @@ const AddExamination = () => {
         const newErrors = {};
 
         if (!formData.ExaminationName.trim()) {
-        newErrors.ExaminationName = "Examination Name is required."; }
-    
+            newErrors.ExaminationName = "Examination Name is required.";
+        }
+
         if (!formData.ExaminatioYearID) {
-            newErrors.ExaminatioYearID = "Examination Year is required."; }
+            newErrors.ExaminatioYearID = "Examination Year is required.";
+        }
 
         if (!formData.ResultExaminationName.trim()) {
-             newErrors.ResultExaminationName = "Result Examination Name is required."; }
+            newErrors.ResultExaminationName = "Result Examination Name is required.";
+        }
 
 
         if (!formData.HallTicketDate) {
-            newErrors.HallTicketDate = "Hall Ticket Date is required."; }
+            newErrors.HallTicketDate = "Hall Ticket Date is required.";
+        }
 
 
         if (!formData.ExamTypeID) {
-            newErrors.ExamTypeID ="Exam Type is required."; }
-       
-       
+            newErrors.ExamTypeID = "Exam Type is required.";
+        }
+
+        if (!formData.ExamCourseDuration) {
+            newErrors.ExamCourseDuration = "Exam Course Duration is required.";
+        }
+
+
 
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
@@ -331,13 +378,15 @@ const AddExamination = () => {
 
     const handleSave = async () => {
         if (!validateForm()) {
-            return; }
+            return;
+        }
         try {
             setIsSaving(true);
 
             const requestData = {
                 ExaminationName: formData.ExaminationName.trim(),
                 ExaminatioYearID: Number(formData.ExaminatioYearID),
+                ExamCourseDuration: formData.ExamCourseDuration,
                 HallTicketDate: formData.HallTicketDate,
                 ResultExaminationName:
                     formData.ResultExaminationName.trim(),
@@ -349,7 +398,7 @@ const AddExamination = () => {
                 ModifiedByIPAddress: ipAddress || ""
             };
 
-             const response = isEditing
+            const response = isEditing
                 ? await agent.post(
                     "/api/Exam/update-master-examination",
                     requestData
@@ -372,7 +421,7 @@ const AddExamination = () => {
                     text: "Examination with the same name, year and exam type already exists.",
                     confirmButtonText: "OK"
                 });
-            return;
+                return;
             }
 
             // Update failed
@@ -600,7 +649,7 @@ const AddExamination = () => {
                             </span>
                         </div>
                     </div>
-                 </div>
+                </div>
 
 
                 {/* Statement Marks - 3 Columns */}
@@ -829,7 +878,38 @@ const AddExamination = () => {
 
 
                     </div>
+                    {/* Examination Duration */}
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                            Examination Course Duration
+                            <span className="text-red-500 ml-1">*</span>
 
+                            {errors.ExamCourseDuration && (
+                                <span className="text-xs text-red-500 font-normal ml-2">
+                                    {errors.ExamCourseDuration}
+                                </span>
+                            )}
+                        </label>
+
+                        <DropdownSelectComponent
+                            label=""
+                            options={examinationDurations}
+                            value={formData.ExamCourseDuration}
+                            onChange={(value) => {
+                                setFormData((prev) => ({
+                                    ...prev,
+                                    ExamCourseDuration: value
+                                }));
+
+                                setErrors((prev) => ({
+                                    ...prev,
+                                    ExamCourseDuration: ""
+                                }));
+                            }}
+                            required={false}
+                            loading={false}
+                        />
+                    </div>
                 </div>
 
 
@@ -909,7 +989,8 @@ const AddExamination = () => {
                             "ExaminationName",
                             "ID",
                             "ExaminatioYear",
-                            "ExamType"
+                            "ExamType",
+                            "ExamCourseDuration"
                         ]}
 
                         columns={[
@@ -945,6 +1026,12 @@ const AddExamination = () => {
                                 className: "text-center"
                             },
                             {
+                                key: "ExamCourseDuration",
+                                header: "Exam Course Duration",
+                                width: "200px",
+                                className: "text-center"
+                            },
+                            {
                                 key: "Action",
                                 header: "Action",
                                 width: "150px",
@@ -968,9 +1055,14 @@ const AddExamination = () => {
                                             <Edit className="w-5 h-5" />
                                         </button>
                                     </div>
-                                );  }
+                                );
+                            }
 
-                            return undefined;
+                            const value = row[column.key];
+
+                            return value === null || value === undefined || value === ""
+                                ? "-"
+                                : value;
                         }}
                     />
 
@@ -979,7 +1071,7 @@ const AddExamination = () => {
             </fieldset>
 
         </div >
- );
+    );
 
 
 };

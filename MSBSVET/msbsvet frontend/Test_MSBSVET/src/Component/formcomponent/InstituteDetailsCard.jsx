@@ -115,7 +115,7 @@ const InstituteDetailsCard = ({ instituteCode }) => {
     const InstituteDetailsPopUp = () => {
         window.open(
             //`${window.location.origin}/React/InstituteDetailsPrint?instituteId=${instituteID}`,
-            `${window.location.origin}/React/InspectionApplication?P1=${instituteID}&P2=${userLoginID}`,
+            `${window.location.origin}/InspectionApplication?P1=${instituteID}&P2=${userLoginID}`,
 
             "_blank",
             "width=1000,height=750"
@@ -126,7 +126,7 @@ const InstituteDetailsCard = ({ instituteCode }) => {
         if (!staffid) return;
 
         window.open(
-            `${window.location.origin}/React/StaffPrintApplicationForm?staffID=${staffid}&userLoginID=${code}`,
+            `${window.location.origin}/StaffPrintApplicationForm?staffID=${staffid}&userLoginID=${code}`,
             "_blank",
             "width=1000,height=750"
         );
@@ -136,7 +136,7 @@ const InstituteDetailsCard = ({ instituteCode }) => {
         if (!promotingOrg) return;
 
         window.open(
-            `${window.location.origin}/React/PromotingOrganizationPrint?instituteId=${instituteID}&promotingOrgId=${promotingOrg.ApplicationID}&userLoginID=${userLoginID}`,
+            `${window.location.origin}/PromotingOrganizationPrint?instituteId=${instituteID}&promotingOrgId=${promotingOrg.ApplicationID}&userLoginID=${userLoginID}`,
             "_blank",
             "width=1000,height=750"
         );

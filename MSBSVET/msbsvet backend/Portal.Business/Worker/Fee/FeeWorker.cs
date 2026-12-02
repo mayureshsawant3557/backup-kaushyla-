@@ -1,17 +1,20 @@
-﻿using Microsoft.Extensions.Configuration;
+﻿using Google.Apis.Http;
+using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json;
 using NPOI.POIFS.Properties;
 using Portal.Business.Interface.Fee;
 using Portal.Business.Worker.Utility;
 using Portal.Data;
 using Portal.Entities.Fee;
+using Razorpay.Api;
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
-using Razorpay.Api;
 
 namespace Portal.Business.Worker.Fee
 {
@@ -19,12 +22,14 @@ namespace Portal.Business.Worker.Fee
     {
         private readonly Repository objData;
         private readonly IConfiguration _configuration;
+        
 
         //Inject Repository via Constructor 
         public FeeWorker(Repository repository, IConfiguration configuration)
         {
             objData = repository ?? throw new ArgumentNullException(nameof(repository));
             _configuration = configuration;
+            
         }
 
         //public FeeWorker()
@@ -566,5 +571,159 @@ namespace Portal.Business.Worker.Fee
                 CommonHelper.SaveException(ex.Message, "Error checking Razorpay payment for order {OrderId}");
             }
         }
+
+        public SettlementResponse GetAllSettlements(
+    long? from = null,
+    long? to = null,
+    int count = 10,
+    int skip = 0)
+        {
+            try
+            {
+                var client = new RazorpayClient(
+                    _configuration["Razorpay:RazorPayKey"],
+                    _configuration["Razorpay:RazorPaySecret"]
+                );
+
+                Dictionary<string, object> options = new();
+
+                if (from.HasValue)
+                    options.Add("from", from.Value);
+
+                if (to.HasValue)
+                    options.Add("to", to.Value);
+
+                options.Add("count", count);
+                options.Add("skip", skip);
+
+                List<Razorpay.Api.Settlement> settlements =
+                    client.Settlement.All(options);
+
+                return new SettlementResponse
+                {
+                    Entity = "collection",
+                    Count = settlements.Count,
+                    Items = settlements.Select(s => new SettlementItem
+                    {
+                        Id = s["id"]?.ToString(),
+                        Amount = Convert.ToInt64(s["amount"]),
+                        Status = s["status"]?.ToString(),
+                        Fees = Convert.ToInt64(s["fees"]),
+                        Tax = Convert.ToInt64(s["tax"]),
+                        Utr = s["utr"]?.ToString(),
+                        CreatedAt = Convert.ToInt64(s["created_at"]),
+                        Currency = s["currency"]?.ToString()
+                    }).ToList()
+                };
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(
+                    ex.Message,
+                    "Error fetching Razorpay settlements"
+                );
+
+                throw;
+            }
+        }
+
+
+
+        public SettlementReconResponse GetSettlementRecon(
+            int year,
+            int month,
+            int? day = null,
+            int count = 100,
+            int skip = 0)
+        {
+            try
+            {
+                var client = new RazorpayClient(
+                    _configuration["Razorpay:RazorPayKey"],
+                    _configuration["Razorpay:RazorPaySecret"]
+                );
+
+                Dictionary<string, object> options = new()
+        {
+            { "year", year.ToString("D4") },
+            { "month", month.ToString("D2") },
+            { "count", count },
+            { "skip", skip }
+        };
+
+                if (day.HasValue)
+                    options.Add("day", day.Value.ToString());
+
+                
+                List<Razorpay.Api.Settlement> reconRecords =
+                    client.Settlement.Reports(options);
+
+                
+                return new SettlementReconResponse
+                {
+                    Entity = "collection",
+                    Count = reconRecords.Count,
+
+                    Items = reconRecords.Select(s =>
+                        new SettlementReconItem
+                        {
+                            EntityId = s["entity_id"]?.ToString(),
+                            Type = s["type"]?.ToString(),
+
+                            Debit = Convert.ToInt64(s["debit"] ?? 0),
+                            Credit = Convert.ToInt64(s["credit"] ?? 0),
+                            Amount = Convert.ToInt64(s["amount"] ?? 0),
+
+                            Currency = s["currency"]?.ToString(),
+
+                            Fee = Convert.ToInt64(s["fee"] ?? 0),
+                            Tax = Convert.ToInt64(s["tax"] ?? 0),
+
+                            OnHold = Convert.ToBoolean(s["on_hold"] ?? false),
+                            Settled = Convert.ToBoolean(s["settled"] ?? false),
+
+                            CreatedAt = Convert.ToInt64(s["created_at"] ?? 0),
+
+                            SettledAt = s["settled_at"] == null
+                                ? null
+                                : Convert.ToInt64(s["settled_at"]),
+
+                            SettlementId = s["settlement_id"]?.ToString(),
+
+                            PostedAt = s["posted_at"] == null
+                                ? null
+                                : Convert.ToInt64(s["posted_at"]),
+
+                            CreditType = s["credit_type"]?.ToString(),
+                            Description = s["description"]?.ToString(),
+                            Notes = s["notes"],
+
+                            PaymentId = s["payment_id"]?.ToString(),
+                            SettlementUtr = s["settlement_utr"]?.ToString(),
+
+                            OrderId = s["order_id"]?.ToString(),
+                            OrderReceipt = s["order_receipt"]?.ToString(),
+
+                            Method = s["method"]?.ToString(),
+                            CardNetwork = s["card_network"]?.ToString(),
+                            CardIssuer = s["card_issuer"]?.ToString(),
+                            CardType = s["card_type"]?.ToString(),
+
+                            DisputeId = s["dispute_id"]?.ToString()
+                        }).ToList()
+                };
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(
+                    ex.Message,
+                    "Error fetching Razorpay settlement reconciliation"
+                );
+
+                throw;
+            }
+        }
+
+
     }
 }

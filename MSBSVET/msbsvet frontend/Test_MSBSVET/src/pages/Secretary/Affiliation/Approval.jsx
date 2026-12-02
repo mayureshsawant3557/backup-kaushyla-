@@ -483,7 +483,7 @@ const Inspection = () => {
 
     const popup = window.open(
       //`${window.location.origin}/React/InstituteDetailsPrint?instituteId=${instituteId}&courseCode=${courseCode}`,
-      `${window.location.origin}/React/InspectionApplication?P1=${instituteId}&P2=${courseCode}`,
+      `${window.location.origin}/InspectionApplication?P1=${instituteId}&P2=${courseCode}`,
       "InstituteDetailsPrint",
       `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`,
     );

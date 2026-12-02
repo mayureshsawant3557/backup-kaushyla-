@@ -3,7 +3,7 @@ import agent from "../../lib/api/agent";
 import { GetByCandidateIDCourseMappings } from "../../Endpoints_All/Candidate/academisthan";
 import { useAuth } from "../../Hooks/AuthContext";
 
-const CERTIFICATE_PAGE = "/React/candidate/BCLCCertificate";
+const CERTIFICATE_PAGE = "/candidate/BCLCCertificate";
 const BCLS = () =>{
      const {userInfo} = useAuth();
 

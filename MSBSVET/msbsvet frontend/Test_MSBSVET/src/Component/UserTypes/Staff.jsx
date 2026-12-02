@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useContext } from "react";
+﻿import { useState, useRef, useEffect, useContext } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import FormComponent from "../formcomponent/FormComponent";
 import FormComponent2 from "../formcomponent/FormComponent";
@@ -28,6 +28,7 @@ import {
 } from "../../Endpoints_All/OTP/otp";
 import {
   aadhaarVerification,
+  GetCandidateID,
   getGender,
   IsCandidateAadharNoDuplicate,
   IsStaffAadharNoDuplicate,
@@ -45,7 +46,7 @@ import { getDeviceIP } from "../../utils/CommonHelper";
 import { useAuth } from "../../Hooks/AuthContext";
 import { ThemeContext } from "../../Component/Context/ThemeContext";
 import Captcha from "../base/Captcha";
-import SampleAadhaarCard from "../../assets/SampleAadhaarCard.png"
+import SampleAadhaarCard from "../../assets/SampleAadhaarCard.png";
 
 const Staff = () => {
   // Initial form state - moved to a constant for reuse in reset
@@ -113,55 +114,22 @@ const Staff = () => {
     12: "Management",
   });
   const effectiveCandidateId =
-    Number(userInfo?.UserTypeID) === 61
-      ? candidateIdFromUrl
-      : userInfo?.UserID;
+    Number(userInfo?.UserTypeID) === 61 ? candidateIdFromUrl : userInfo?.UserID;
   const userTypeID = userInfo?.UserTypeID;
   const userType =
     userTypeID === 91 || userTypeID === 61 ? "Candidate" : "Staff";
 
   const isInstituteUser = Number(userInfo?.UserTypeID) === 61;
 
-  const disableAadhaarFields = (isInstituteUser && isAadhaarVerified) || isAadhaarVerified;
+  const disableAadhaarFields =
+    (isInstituteUser && isAadhaarVerified) || isAadhaarVerified;
 
   const disableMobileField = isVerified && !isInstituteUser;
+  const BYPASS_AADHAAR =
+    import.meta.env.VITE_BYPASS_AADHAAR_VERIFICATION === "true";
 
   useEffect(() => {
     fetchIP();
-  }, []);
-
-  // Safe AI Assistant Autofill event listener for Staff Registration
-  useEffect(() => {
-    const handleAutofill = (e) => {
-      if (e && e.detail) {
-        const d = e.detail;
-        setFormData((prev) => ({
-          ...prev,
-          ...(d.firstName && { firstName: d.firstName }),
-          ...(d.middleName && { middleName: d.middleName }),
-          ...(d.lastName && { lastName: d.lastName }),
-          ...(d.email && { email: d.email }),
-          ...(d.primaryMobile && { primaryMobile: d.primaryMobile }),
-          ...(d.secondaryMobile && { secondaryMobile: d.secondaryMobile }),
-          ...(d.dob && { dob: d.dob }),
-          ...(d.gender && { gender: d.gender }),
-        }));
-        setErrors((prev) => {
-          const next = { ...prev };
-          if (d.firstName) delete next.firstName;
-          if (d.middleName) delete next.middleName;
-          if (d.lastName) delete next.lastName;
-          if (d.email) delete next.email;
-          if (d.primaryMobile) delete next.primaryMobile;
-          if (d.secondaryMobile) delete next.secondaryMobile;
-          if (d.dob) delete next.dob;
-          if (d.gender) delete next.gender;
-          return next;
-        });
-      }
-    };
-    window.addEventListener("msbsvet:autofill", handleAutofill);
-    return () => window.removeEventListener("msbsvet:autofill", handleAutofill);
   }, []);
 
   useEffect(() => {
@@ -196,7 +164,7 @@ const Staff = () => {
     try {
       setUserData({
         profileId: userInfo?.UserLoginID,
-        isLoggedIn: userInfo?.IsLoginAllowed
+        isLoggedIn: userInfo?.IsLoginAllowed,
       });
 
       if (Number(userInfo?.UserTypeID) === 61 && candidateIdFromUrl) {
@@ -208,7 +176,10 @@ const Staff = () => {
       ) {
         setIsStaff(true);
         fetchProfileData(userInfo.UserLoginID);
-      } else if (userInfo?.UserLoginID.includes("C")) {
+      } else if (
+        userInfo?.UserLoginID.includes("C") ||
+        userInfo?.UserLoginID.includes("A")
+      ) {
         setIsCandidate(true);
         fetchProfileDataForCandidate(userInfo.UserLoginID);
       } else if (candidateIdFromUrl) {
@@ -244,7 +215,6 @@ const Staff = () => {
       });
 
       const staffData = response.data.Data;
-
 
       if (!staffData) {
         console.error("No data returned from API");
@@ -286,7 +256,7 @@ const Staff = () => {
         PhotoFilePath: staffData.PhotoFilePath || "",
         SignFilePath: staffData.SignFilePath || "",
       }));
-    } catch (err) { }
+    } catch (err) {}
   };
 
   const handleAadhaarFormSync = (verifiedData) => {
@@ -311,7 +281,14 @@ const Staff = () => {
       if (profileId.length >= 13) {
         // candidateId = profileId?.slice(-6);
         if (userInfo?.UserTypeID == 91) {
-          candidateId = userInfo?.UserID;
+          const response = await agent.get(
+            `${GetCandidateID}?ApplicationID=${userInfo?.UserLoginID}`,
+          );
+          if (response.data && response?.data?.Data != null) {
+            candidateId = response?.data?.Data;
+          } else {
+            candidateId = userInfo?.UserID;
+          }
         }
       } else {
         candidateId = profileId;
@@ -339,7 +316,7 @@ const Staff = () => {
         PhotoFilePath: candidateData.PhotoFilePath || "",
         SignFilePath: candidateData.SignFilePath || "",
       }));
-    } catch (err) { }
+    } catch (err) {}
   };
 
   // Simple parsing for any format to YYYY-MM-DD for input
@@ -398,16 +375,16 @@ const Staff = () => {
         secondaryMobile: profileData.AltMobileNo || "",
         aadhaarNo: profileData.AadhaarNo || "",
         userLoginID: profileData.UserLoginID || "",
-        jobRoles: profileData.ListJobRole || [] // Update job roles in formData
-
+        jobRoles: profileData.ListJobRole || [], // Update job roles in formData
       }));
       setIsAadhaarVerified(
-        profileData?.IsAadhaarVerified === true ||
-        profileData?.IsAadhaarVerified === 1 ||
-        profileData?.IsAadhaarVerified === "1" ||
-        profileData?.IsAddhareVerify === true ||
-        profileData?.IsAddhareVerify === 1 ||
-        profileData?.IsAddhareVerify === "1"
+        !BYPASS_AADHAAR &&
+          (profileData?.IsAadhaarVerified === true ||
+            profileData?.IsAadhaarVerified === 1 ||
+            profileData?.IsAadhaarVerified === "1" ||
+            profileData?.IsAddhareVerify === true ||
+            profileData?.IsAddhareVerify === 1 ||
+            profileData?.IsAddhareVerify === "1"),
       );
 
       if (profileData.MobileNo) {
@@ -512,7 +489,7 @@ const Staff = () => {
     } else if (!/^\d{12}$/.test(formData.aadhaarNo)) {
       newErrors.aadhaarNo = "Aadhaar number must be exactly 12 digits.";
     }
-    if (!isAadhaarVerified) {
+    if (!BYPASS_AADHAAR && !isAadhaarVerified) {
       newErrors.aadhaarNo = "Please verify Aadhaar number.";
     }
 
@@ -522,7 +499,12 @@ const Staff = () => {
     }
 
     // Mobile verification check
-    if (!isVerified && (userTypeID != 91 && userTypeID != 61 && userTypeID != 95)) {
+    if (
+      !isVerified &&
+      userTypeID != 91 &&
+      userTypeID != 61 &&
+      userTypeID != 95
+    ) {
       newErrors.primaryMobile = "Please verify your mobile number.";
     }
 
@@ -633,19 +615,25 @@ const Staff = () => {
         return {
           ID: roleId,
           CandidateID: parseInt(candidateId),
-          JobRoleName: roleMapping[roleId] || (typeof role === "object" ? role.JobRoleName : `Role ${role}`),
+          JobRoleName:
+            roleMapping[roleId] ||
+            (typeof role === "object" ? role.JobRoleName : `Role ${role}`),
         };
       }),
 
       JobRole: (formData.jobRoles || [])
-        .map((role) => (typeof role === "object" ? role.JobRoleName : roleMapping[parseInt(role)]))
+        .map((role) =>
+          typeof role === "object"
+            ? role.JobRoleName
+            : roleMapping[parseInt(role)],
+        )
         .join(", "),
 
       DOBFilePath: formData.DOBFilePath, // Correct Azure URL string
       AadhaarFilePath: formData.AadhaarFilePath, // Correct Azure URL string
       PhotoFilePath: formData.PhotoFilePath, // Correct Azure URL string
       SignFilePath: formData.SignFilePath,
-      IsAddhareVerify: isAadhaarVerified ? 1 : 0,
+      IsAddhareVerify: BYPASS_AADHAAR ? 0 : isAadhaarVerified ? 1 : 0,
     };
 
     try {
@@ -735,7 +723,7 @@ const Staff = () => {
 
       const response = await publicAgent.post(aadhaarVerification, payload);
       return response.data;
-    } catch (error) { }
+    } catch (error) {}
   };
   const checkAadharDuplicate = async (aadhaarNo, staffId) => {
     try {
@@ -917,7 +905,7 @@ const Staff = () => {
       AltMobileNo: formData.secondaryMobile || "",
       EMailID: formData.email,
       UserLoginID: userLoginID,
-      IPAddress: ipAddress || '',
+      IPAddress: ipAddress || "",
       PageCode: "Primary",
 
       ListJobRole: cleanJobRoles,
@@ -954,9 +942,8 @@ const Staff = () => {
       // Additional fields
       RejectCnt: "",
       VerifyCnt: "",
-      IsAddhareVerify: isAadhaarVerified ? 1 : 0,
+      IsAddhareVerify: BYPASS_AADHAAR ? 0 : isAadhaarVerified ? 1 : 0,
     };
-
 
     try {
       // Show loading state
@@ -1118,10 +1105,9 @@ const Staff = () => {
     const candidateId =
       userTypeID == 61 ? effectiveCandidateId : userInfo?.UserID;
     const userLoginID = userInfo?.UserLoginID;
-    const checkAadhaarVerification = await checkAadhaarVerified(
-      candidateId,
-      formData,
-    );
+    const checkAadhaarVerification = BYPASS_AADHAAR
+      ? null
+      : await checkAadhaarVerified(candidateId, formData);
 
     // Prepare data for API submission
     const submissionData = {
@@ -1145,7 +1131,7 @@ const Staff = () => {
       UserLoginID: userLoginID,
       IPAddress: ipAddress || "",
       PageCode: "Primary",
-      IsAadhaarVerified: !isAadhaarDuplicate,
+      IsAadhaarVerified: BYPASS_AADHAAR ? 0 : !isAadhaarDuplicate,
     };
 
     try {
@@ -1548,6 +1534,7 @@ const Staff = () => {
   };
 
   const canShowAadhaarVerify =
+    !BYPASS_AADHAAR &&
     formData.aadhaarNo?.length === 12 &&
     !isAadhaarDuplicate &&
     !disableAadhaarFields;
@@ -1566,7 +1553,9 @@ const Staff = () => {
         >
           <MdOutlinePersonAdd className="text-xl shrink-0" />{" "}
           <span className="ml-1">
-            {userData.isLoggedIn ? "Primary Information" : "Registration Details"}
+            {userData.isLoggedIn
+              ? "Primary Information"
+              : "Registration Details"}
           </span>
         </legend>
 
@@ -1651,7 +1640,10 @@ const Staff = () => {
                     onChange={(value) => {
                       if (/^[A-Za-z\s]*$/.test(value)) {
                         handleChange({
-                          target: { name: "lastName", value: value.toUpperCase() },
+                          target: {
+                            name: "lastName",
+                            value: value.toUpperCase(),
+                          },
                         });
                       }
                     }}
@@ -1664,8 +1656,8 @@ const Staff = () => {
                 </label>
                 <div className="mt-1 w-full rounded-md border border-gray-300 bg-gray-50 px-3 py-2 text-sm text-gray-700">
                   {[formData.firstName, formData.middleName, formData.lastName]
-                    .filter(name => name && name.trim())
-                    .join(' ') || '—'}
+                    .filter((name) => name && name.trim())
+                    .join(" ") || "—"}
                 </div>
               </div>
 
@@ -1729,28 +1721,59 @@ const Staff = () => {
                         disabled={disableAadhaarFields}
                         onChange={async (value) => {
                           if (/^[0-9]*$/.test(value) && value.length <= 12) {
-                            handleChange({ target: { name: "aadhaarNo", value } });
+                            handleChange({
+                              target: { name: "aadhaarNo", value },
+                            });
                           }
                           if (isAadhaarVerified) setIsAadhaarVerified(false);
-                          if (value.length < 12) { setIsAadhaarDuplicate(false); return; }
+                          if (value.length < 12) {
+                            setIsAadhaarDuplicate(false);
+                            return;
+                          }
                           if (value.length === 12) {
                             if (!isAadharValid(value)) {
-                              Swal.fire({ title: "Invalid Aadhaar", text: "Please enter a valid 12-digit Aadhaar number.", icon: "error" });
-                              handleChange({ target: { name: "aadhaarNo", value: "" } });
+                              Swal.fire({
+                                title: "Invalid Aadhaar",
+                                text: "Please enter a valid 12-digit Aadhaar number.",
+                                icon: "error",
+                              });
+                              handleChange({
+                                target: { name: "aadhaarNo", value: "" },
+                              });
                               return;
                             }
-                            const uType = userInfo?.UserTypeID === 95 ? "Staff" : userInfo?.UserTypeID === 91 ? "Candidate" : null;
+                            const uType =
+                              userInfo?.UserTypeID === 95
+                                ? "Staff"
+                                : userInfo?.UserTypeID === 91
+                                  ? "Candidate"
+                                  : null;
                             const userId = userInfo?.UserID;
-                            const numericId = parseInt(userId?.toString().slice(-6)) || 0;
+                            const numericId =
+                              parseInt(userId?.toString().slice(-6)) || 0;
                             setCheckingAadhaar(true);
                             let result = { isDuplicate: false };
-                            if (uType === "Candidate") result = await checkCandidateAadharDuplicate(value, numericId);
-                            else result = await checkAadharDuplicate(value, numericId);
+                            if (uType === "Candidate")
+                              result = await checkCandidateAadharDuplicate(
+                                value,
+                                numericId,
+                              );
+                            else
+                              result = await checkAadharDuplicate(
+                                value,
+                                numericId,
+                              );
                             setCheckingAadhaar(false);
                             setIsAadhaarDuplicate(result?.isDuplicate || false);
                             if (result.isDuplicate) {
-                              const profileId = result.details?.ApplicationID || result.details?.StaffID || "";
-                              const name = result.details?.CandidateName || result.details?.StaffName || "";
+                              const profileId =
+                                result.details?.ApplicationID ||
+                                result.details?.StaffID ||
+                                "";
+                              const name =
+                                result.details?.CandidateName ||
+                                result.details?.StaffName ||
+                                "";
                               Swal.fire({
                                 title: "Warning",
                                 html: `<div style="text-align:center">
@@ -1865,9 +1888,8 @@ const Staff = () => {
                             width: "650px",
                             padding: "25px",
                             customClass: {
-                              popup: "swal2-popup"
-                            }
-
+                              popup: "swal2-popup",
+                            },
                           }).then((result) => {
                             if (result.isConfirmed) {
                               setShowAadhaarModal(true);
@@ -1883,8 +1905,6 @@ const Staff = () => {
               </div>
 
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-
-
                 {/* Upload Aadhar Card */}
                 <div>
                   <UploadPdf
@@ -1947,7 +1967,10 @@ const Staff = () => {
                             )
                           }
                         />
-                        <label htmlFor={`job-${job.id}`} className="cursor-pointer">
+                        <label
+                          htmlFor={`job-${job.id}`}
+                          className="cursor-pointer"
+                        >
                           {job.label}
                         </label>
                       </div>
@@ -1997,8 +2020,10 @@ const Staff = () => {
 
                     {formData.primaryMobile.length === 10 &&
                       (isVerified ||
-                        ((userTypeID === 61 || userTypeID == 91 || userTypeID == 95) &&
-                          profileData?.MobileNo === formData.primaryMobile) ? (
+                      ((userTypeID === 61 ||
+                        userTypeID == 91 ||
+                        userTypeID == 95) &&
+                        profileData?.MobileNo === formData.primaryMobile) ? (
                         <img
                           src={VerifiedIcon}
                           alt="Verified"
@@ -2069,10 +2094,11 @@ const Staff = () => {
                           })
                         }
                         className={`mt-1 w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-1
-                ${errors.email
-                            ? "border-red-500 focus:ring-red-500"
-                            : "border-black focus:ring-black"
-                          }`}
+                ${
+                  errors.email
+                    ? "border-red-500 focus:ring-red-500"
+                    : "border-black focus:ring-black"
+                }`}
                       />
                     </div>
                   </div>
@@ -2088,10 +2114,11 @@ const Staff = () => {
               <div className="flex flex-col items-center gap-3 p-4 bg-gray-50 border border-gray-200 rounded-xl shadow-sm w-full max-w-[220px] lg:max-w-none">
                 <div
                   className={`w-32 h-40 rounded-lg overflow-hidden flex items-center justify-center
-            ${formData.photoUrl || formData.PhotoFilePath
-                      ? "border border-gray-300 bg-white shadow-md"
-                      : "border-2 border-dashed border-gray-300 bg-gray-100"
-                    }`}
+            ${
+              formData.photoUrl || formData.PhotoFilePath
+                ? "border border-gray-300 bg-white shadow-md"
+                : "border-2 border-dashed border-gray-300 bg-gray-100"
+            }`}
                 >
                   {formData.photoUrl || formData.PhotoFilePath ? (
                     <img
@@ -2149,7 +2176,9 @@ const Staff = () => {
                 />
 
                 {errors.PhotoFilePath && (
-                  <p className="text-xs text-red-500 text-center">{errors.PhotoFilePath}</p>
+                  <p className="text-xs text-red-500 text-center">
+                    {errors.PhotoFilePath}
+                  </p>
                 )}
               </div>
 
@@ -2157,10 +2186,11 @@ const Staff = () => {
               <div className="flex flex-col items-center gap-3 p-4 bg-gray-50 border border-gray-200 rounded-xl shadow-sm w-full max-w-[220px] lg:max-w-none">
                 <div
                   className={`w-44 h-20 max-w-full rounded-lg overflow-hidden flex items-center justify-center
-            ${formData.signatureUrl || formData.SignFilePath
-                      ? "border border-gray-300 bg-white shadow-md"
-                      : "border-2 border-dashed border-gray-300 bg-gray-100"
-                    }`}
+            ${
+              formData.signatureUrl || formData.SignFilePath
+                ? "border border-gray-300 bg-white shadow-md"
+                : "border-2 border-dashed border-gray-300 bg-gray-100"
+            }`}
                 >
                   {formData.signatureUrl || formData.SignFilePath ? (
                     <img
@@ -2224,7 +2254,9 @@ const Staff = () => {
                 />
 
                 {errors.SignFilePath && (
-                  <p className="text-xs text-red-500 text-center">{errors.SignFilePath}</p>
+                  <p className="text-xs text-red-500 text-center">
+                    {errors.SignFilePath}
+                  </p>
                 )}
               </div>
             </div>
@@ -2257,6 +2289,7 @@ const Staff = () => {
                     }))
                   }
                   onValidationChange={handleCaptchaValidation}
+                  caseSensitive={true}
                 />
               </div>
             </div>

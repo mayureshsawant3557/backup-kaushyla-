@@ -3,26 +3,39 @@ from app.core.config import settings
 from app.services.registration_rag_service import registration_rag_service
 from langchain_core.documents import Document
 import re
+import time
+import threading
 import logging
 
 logger = logging.getLogger(__name__)
+
+_RAG_CACHE_TTL_SEC = 600.0
+_RAG_CACHE_MAX = 256
+_FAST_NO_RAG_INTENTS = {
+    "GENERAL_REGISTRATION", "SYSTEM_ACTION", "STAFF_REGISTRATION",
+    "PROMOTING_ORG_REGISTRATION", "INSTITUTE_REGISTRATION",
+    "REGISTRATION_STATUS", "DOCUMENTS",
+}
 
 
 class RAGService:
     """Retrieval Augmented Generation service using ChromaDB and Specialized Registration RAG."""
 
+    _cache: dict[tuple[str, int], tuple[float, list]] = {}
+    _cache_lock = threading.Lock()
+
     INTENT_TOP_K = {
-        "COURSE": 8,
-        "INSTITUTE": 8,
-        "ADMISSION": 6,
-        "KNOWLEDGE": 6,
-        "DOCUMENTS": 4,
-        "DOWNLOAD": 4,
+        "COURSE": 4,
+        "INSTITUTE": 4,
+        "ADMISSION": 4,
+        "KNOWLEDGE": 4,
+        "DOCUMENTS": 3,
+        "DOWNLOAD": 3,
         "NAVIGATION": 3,
-        "REGISTRATION": 4,
-        "STAFF_REGISTRATION": 4,
-        "FORM_GUIDANCE": 4,
-        "GENERAL": 5,
+        "REGISTRATION": 3,
+        "STAFF_REGISTRATION": 3,
+        "FORM_GUIDANCE": 3,
+        "GENERAL": 3,
     }
 
     @staticmethod
@@ -49,7 +62,7 @@ class RAGService:
         Retrieve relevant document chunks with intent and screen awareness.
         Integrates specialized Registration RAG for candidate registration and profile forms.
         """
-        if intent in ("GENERAL_REGISTRATION", "SYSTEM_ACTION"):
+        if intent in _FAST_NO_RAG_INTENTS:
             return []
 
         if top_k is None:
@@ -103,7 +116,18 @@ class RAGService:
                 page_slug = (current_page or "").split("/")[-1]
                 search_query = f"{query} {page_slug} application form filling steps सूचना"
 
-            raw_docs = vectorstore.similarity_search(search_query, k=top_k)
+            cache_key = (search_query.lower().strip(), top_k)
+            now = time.monotonic()
+            with RAGService._cache_lock:
+                cached = RAGService._cache.get(cache_key)
+                raw_docs = cached[1] if (cached and cached[0] > now) else None
+
+            if raw_docs is None:
+                raw_docs = vectorstore.similarity_search(search_query, k=top_k)
+                with RAGService._cache_lock:
+                    if len(RAGService._cache) >= _RAG_CACHE_MAX:
+                        RAGService._cache.clear()
+                    RAGService._cache[cache_key] = (now + _RAG_CACHE_TTL_SEC, raw_docs)
 
             # 3. Post-process retrieved chunks: Clean dashes, stitch isolated headings
             for d in raw_docs:

@@ -18,6 +18,7 @@ namespace Portal.Data
         {
             var param = new Dictionary<string, object>();
 
+            param.Add("@CourseID", courseEntity.CourseID);
             param.Add("@SectorID", courseEntity.SectorID);
             param.Add("@SubSectorID", courseEntity.SubSectorID);
             param.Add("@CourseApprovedByID", courseEntity.CourseApprovedByID);

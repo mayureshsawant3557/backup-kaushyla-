@@ -53,6 +53,12 @@ namespace Portal.Entities.ITISpecification
         public decimal StateFund_Total_Sum { get; set; }
         public decimal GrandTotal_Sum { get; set; }
 
+        public int ROCount { get; set; }
+        public int DVETOCount { get; set; }
+        public int BTRICount { get; set; }
+        public int TotalOffices { get; set; }
+
+
 
 
         public string AppliedFinancialYear { get; set; }

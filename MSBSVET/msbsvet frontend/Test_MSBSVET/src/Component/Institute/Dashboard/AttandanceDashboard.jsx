@@ -23,8 +23,15 @@ import {
   Layers,
   MapPin,
 } from "lucide-react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import * as XLSX from "xlsx";
+import { Search, FileDown, FileSpreadsheet } from "lucide-react";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 6;          // use 6 if you want one more row
+const ROW_H     = 56;         // px per body row (from your screenshot)
+const HEADER_H  = 70;         // px for the table header row
+const TABLE_BODY_H = HEADER_H + PAGE_SIZE * ROW_H;   // 350px for 5 rows
 
 // ─── userTypeId constants (from Swagger screenshots) ─────────────────────
 const USER_TYPE = { STAFF: 95, CANDIDATE: 91 };
@@ -145,7 +152,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange, accent }) => {
 const TableSkeleton = () => (
   <div style={{ padding: "16px 0" }}>
     <div style={{ height: 32, background: "#f0f0f0", borderRadius: 6, marginBottom: 12 }} />
-    {Array.from({ length: 6 }).map((_, i) => (
+    {Array.from({ length: PAGE_SIZE }).map((_, i) =>  (
       <div key={i} style={{ height: 38, background: "#f5f6f8", borderRadius: 6, marginBottom: 6 }} />
     ))}
   </div>
@@ -527,26 +534,43 @@ const LocationCell = ({ lat, lng }) => {
 // ─── Attendance Table Panel ────────────────────────────────────────────────
 const AttendanceTablePanel = ({ rows, loading, accent, isToday, panelTitle, panelSubtitle }) => {
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
 
-  useEffect(() => { setPage(1); }, [rows]);
+  // Reset to page 1 when data or search text changes
+  useEffect(() => { setPage(1); }, [rows, search]);
 
-  const totalPages = Math.max(1, Math.ceil((rows?.length || 0) / PAGE_SIZE));
+  // ── Search across ALL rows ──
+  const filteredRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return rows || [];
+    return (rows || []).filter((r) => {
+      const name   = (r.UserName ?? r.Name ?? r.FullName ?? "").toString().toLowerCase();
+      const id     = (r.UserLoginID ?? "").toString().toLowerCase();
+      const status = statusBadge(r.AttendanceStatus, isToday).label.toLowerCase();
+      const pin    = formatPunchTime(r.PunchIn).toLowerCase();
+      const pout   = formatPunchTime(r.PunchOut).toLowerCase();
+      return (
+        name.includes(q) || id.includes(q) || status.includes(q) ||
+        pin.includes(q)  || pout.includes(q)
+      );
+    });
+  }, [rows, search, isToday]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const pagedRows = useMemo(
-    () => (rows || []).slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    [rows, page]
+    () => filteredRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filteredRows, page]
   );
 
   const columns = useMemo(() => [
-    { key: "rowNo",         header: "Sr No",          width: "44px",  headerClassName: "text-center", className: "text-center text-gray-400 font-semibold" },
-    { key: "UserLoginID",   header: "Application ID",     width: "130px", headerClassName: "text-left",   className: "text-gray-700 whitespace-nowrap font-mono" },
-    { key: "UserName",      header: "Name",        width: "auto",  headerClassName: "text-left",   className: "text-gray-800 font-semibold" },
-    { key: "PunchIn",       header: "Punch In",    width: "100px", headerClassName: "text-center", className: "text-center" },
-    // View Map column now centered (was text-left, 180px)
+    { key: "rowNo",            header: "Sr No",              width: "44px",  headerClassName: "text-center", className: "text-center text-gray-400 font-semibold" },
+    { key: "UserLoginID",      header: "Application ID",     width: "130px", headerClassName: "text-left",   className: "text-gray-700 whitespace-nowrap font-mono" },
+    { key: "UserName",         header: "Name",               width: "auto",  headerClassName: "text-left",   className: "text-gray-800 font-semibold" },
+    { key: "PunchIn",          header: "Punch In",           width: "100px", headerClassName: "text-center", className: "text-center" },
     { key: "PunchInLocation",  header: "Punch In Location",  width: "140px", headerClassName: "text-center", className: "text-center" },
-    { key: "PunchOut",      header: "Punch Out",   width: "100px", headerClassName: "text-center", className: "text-center" },
-    // View Map column now centered (was text-left, 180px)
+    { key: "PunchOut",         header: "Punch Out",          width: "100px", headerClassName: "text-center", className: "text-center" },
     { key: "PunchOutLocation", header: "Punch Out Location", width: "140px", headerClassName: "text-center", className: "text-center" },
-    { key: "AttendanceStatus", header: "Status",   width: "130px", headerClassName: "text-center", className: "text-center", sortable: false },
+    { key: "AttendanceStatus", header: "Status",             width: "130px", headerClassName: "text-center", className: "text-center", sortable: false },
   ], []);
 
   const tableData = useMemo(
@@ -556,6 +580,65 @@ const AttendanceTablePanel = ({ rows, loading, accent, isToday, panelTitle, pane
 
   const getDisplayName = (item) =>
     item.UserName ?? item.Name ?? item.FullName ?? item.userName ?? item.fullName ?? "Unknown";
+
+  // ── Build export rows from ALL filtered rows (not just the current page) ──
+  const buildExportRows = useCallback(() => {
+    return filteredRows.map((r, i) => {
+      const st = r.AttendanceStatus?.toUpperCase();
+      const showIn  = (st === "PI" || st === "PO") && r.PunchIn;
+      const showOut = st === "PO" && r.PunchOut;
+      const loc = (lat, lng) =>
+        lat != null && lng != null ? `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}` : "—";
+      return {
+        "Sr No": i + 1,
+        "Application ID": r.UserLoginID ?? "—",
+        "Name": getDisplayName(r),
+        "Punch In": showIn ? formatPunchTime(r.PunchIn) : "—",
+        "Punch In Location": loc(r.PunchInLatitude, r.PunchInLongitude),
+        "Punch Out": showOut ? formatPunchTime(r.PunchOut) : "—",
+        "Punch Out Location": loc(r.PunchOutLatitude, r.PunchOutLongitude),
+        "Status": statusBadge(r.AttendanceStatus, isToday).label,
+      };
+    });
+  }, [filteredRows, isToday]);
+
+  const baseFileName = panelTitle.replace(/\s+/g, "_");
+
+  const handleExportPDF = () => {
+    const data = buildExportRows();
+    if (!data.length) return;
+    const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+    doc.setFontSize(14);
+    doc.text(panelTitle, 40, 36);
+    doc.setFontSize(9);
+    doc.text(`${panelSubtitle}  |  Total records: ${data.length}`, 40, 52);
+
+    const head = [Object.keys(data[0])];
+    const body = data.map((d) => Object.values(d));
+
+    autoTable(doc, {
+      head,
+      body,
+      startY: 66,
+      styles: { fontSize: 8, cellPadding: 4 },
+      headStyles: { fillColor: [0, 32, 96] },
+      // autoTable automatically continues across pages for all rows
+    });
+    doc.save(`${baseFileName}.pdf`);
+  };
+
+  const handleExportExcel = () => {
+    const data = buildExportRows();
+    if (!data.length) return;
+    const ws = XLSX.utils.json_to_sheet(data);
+    ws["!cols"] = [
+      { wch: 7 }, { wch: 20 }, { wch: 32 }, { wch: 12 },
+      { wch: 26 }, { wch: 12 }, { wch: 26 }, { wch: 12 },
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Attendance");
+    XLSX.writeFile(wb, `${baseFileName}.xlsx`);
+  };
 
   const renderCell = useCallback((item, column) => {
     if (column.key === "PunchIn") {
@@ -567,13 +650,10 @@ const AttendanceTablePanel = ({ rows, loading, accent, isToday, panelTitle, pane
     }
     if (column.key === "PunchOut") {
       const st = item.AttendanceStatus?.toUpperCase();
-      const showTime = st === "PO";
-      return showTime && item.PunchOut
+      return st === "PO" && item.PunchOut
         ? <span style={{ color: "#16a34a", fontWeight: 600 }}>{formatPunchTime(item.PunchOut)}</span>
         : <span style={{ color: "#d1d5db" }}>—</span>;
     }
-    // Each row shows its OWN candidate's coordinates via a free
-    // Google Maps iframe embed on hover — no external geocoding API call.
     if (column.key === "PunchInLocation") {
       return <LocationCell lat={item.PunchInLatitude} lng={item.PunchInLongitude} />;
     }
@@ -581,7 +661,6 @@ const AttendanceTablePanel = ({ rows, loading, accent, isToday, panelTitle, pane
       return <LocationCell lat={item.PunchOutLatitude} lng={item.PunchOutLongitude} />;
     }
     if (column.key === "AttendanceStatus") {
-      // Icon removed from the badge per request — plain text pill only.
       const cfg = statusBadge(item.AttendanceStatus, isToday);
       return (
         <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", background: cfg.bg, color: cfg.color, fontSize: 11.5, fontWeight: 700, padding: "4px 11px", borderRadius: 20, whiteSpace: "nowrap" }}>
@@ -590,50 +669,80 @@ const AttendanceTablePanel = ({ rows, loading, accent, isToday, panelTitle, pane
       );
     }
     if (column.key === "UserName") {
-      const displayName = getDisplayName(item);
-      return <span>{displayName}</span>;
+      return <span>{getDisplayName(item)}</span>;
     }
     return undefined;
-  }, [accent, isToday]);
+  }, [isToday]);
+
+  const exportBtn = (bg, disabled) => ({
+    display: "inline-flex", alignItems: "center", gap: 6,
+    background: bg, color: "#fff", border: "none", borderRadius: 8,
+    padding: "9px 16px", fontSize: 13, fontWeight: 700,
+    cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.5 : 1,
+  });
 
   return (
     <div style={{ background: "#fff", borderRadius: 16, boxShadow: "0 2px 16px rgba(0,0,0,.08)", border: "1px solid #f1f5f9", overflow: "hidden", padding: "18px 20px" }}>
-      {/* <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
-        <div style={{ width: 38, height: 38, borderRadius: 10, background: `${accent}14`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-          <ClipboardList size={18} color={accent} strokeWidth={2.2} />
+
+      {/* ── Custom toolbar: Export (all records) + Search (all records) ── */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button onClick={handleExportPDF} disabled={loading || !filteredRows.length} style={exportBtn("#0e6ba0", loading || !filteredRows.length)}>
+            <FileDown size={15} /> PDF
+          </button>
+          <button onClick={handleExportExcel} disabled={loading || !filteredRows.length} style={exportBtn("#16a34a", loading || !filteredRows.length)}>
+            <FileSpreadsheet size={15} /> Excel
+          </button>
         </div>
-        <div>
-          <h2 style={{ fontSize: 14, fontWeight: 800, color: "#1f2937", margin: 0, letterSpacing: "-0.01em" }}>{panelTitle}</h2>
-          <p style={{ fontSize: 11, color: "#9ca3af", margin: "2px 0 0" }}>{panelSubtitle}</p>
+
+        <div style={{ position: "relative", width: 320, maxWidth: "100%" }}>
+          <Search size={15} color="#9ca3af" style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }} />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, ID, status, time…"
+            style={{ width: "100%", border: "1.5px solid #e2e8f0", borderRadius: 8, padding: "9px 12px 9px 34px", fontSize: 13, outline: "none", background: "#f8fafc" }}
+            onFocus={(e) => (e.target.style.borderColor = accent)}
+            onBlur={(e) => (e.target.style.borderColor = "#e2e8f0")}
+          />
         </div>
-      </div> */}
+      </div>
 
       {loading ? (
         <TableSkeleton />
       ) : (
-        <FilteredTableComponent
-          data={tableData}
-          columns={columns}
-          renderCell={renderCell}
-          title={panelTitle}
-          tableTitle=""
-          exportFileName={panelTitle.replace(/\s+/g, "_")}
-          tableId={`attendance-table-${panelTitle.replace(/\s+/g, "-").toLowerCase()}`}
-          maxHeight="520px"
-          emptyStateMessage="No records found"
-          emptyStateSubMessage="No attendance data returned by the API for this date"
-          showSearch={true}
-          searchPosition="right"
-          showExport={true}
-          showExcel={false}
-          showPDF={true}
-          showExcelTemplate={false}
-          showCheckbox={false}
-          sortable={true}
-        />
+        <div style={{ minHeight: TABLE_BODY_H }}>
+          <FilteredTableComponent
+            data={tableData}
+            columns={columns}
+            renderCell={renderCell}
+            title={panelTitle}
+            tableTitle=""
+            tableId={`attendance-table-${panelTitle.replace(/\s+/g, "-").toLowerCase()}`}
+            maxHeight={`${TABLE_BODY_H}px`}   // was "520px"
+            emptyStateMessage="No records found"
+            emptyStateSubMessage={search ? "No members match your search" : "No attendance data returned by the API for this date"}
+            showSearch={false}
+            showExport={false}
+            showExcel={false}
+            showPDF={false}
+            showExcelTemplate={false}
+            showCheckbox={false}
+            sortable={true}
+          />
+        </div>
       )}
 
-      <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} accent={accent} />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+        <span style={{ fontSize: 13, color: "#6b7280" }}>
+          {/* {filteredRows.length === 0
+            ? "No entries"
+            : `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filteredRows.length)} of ${filteredRows.length} entries`}
+          {search && rows?.length !== filteredRows.length ? ` (filtered from ${rows.length})` : ""} */}
+        </span>
+        <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} accent={accent} />
+      </div>
     </div>
   );
 };
@@ -709,7 +818,7 @@ const SummarySection = ({ data, loading, error, onRetry, accent, donutLabel, isT
         <StatCard icon={card4Icon} title={card4Label} value={remaining} sub={card4Sub} borderColor={card4Color} bgColor={card4Bg} loading={loading} popoverMembers={remainingMembers} popoverLabel={card4Label} />
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 290px", gap: 14, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 290px", gap: 14, alignItems: "stretch" }}>
         <AttendanceTablePanel
           rows={details}
           loading={loading}
@@ -718,11 +827,15 @@ const SummarySection = ({ data, loading, error, onRetry, accent, donutLabel, isT
           panelTitle={panelTitle}
           panelSubtitle={panelSubtitle}
         />
-        <div style={{ background: "#fff", borderRadius: 14, padding: "20px 20px", boxShadow: "0 1px 8px rgba(0,0,0,.07)", border: "1px solid #f1f5f9", position: "sticky", top: 0 }}>
-          <h2 style={{ fontSize: 13.5, fontWeight: 700, color: "#1f2937", margin: "0 0 2px", textAlign: "center" }}>Distribution</h2>
-          <DonutChart slices={slices} centerPct={attPct} centerLabel={donutLabel} accent={accent} loading={loading} />
+         <div style={{
+            background: "#fff", borderRadius: 14, padding: "20px 20px",
+            boxShadow: "0 1px 8px rgba(0,0,0,.07)", border: "1px solid #f1f5f9",
+            display: "flex", flexDirection: "column", justifyContent: "center",
+          }}>
+            <h2 style={{ fontSize: 13.5, fontWeight: 700, color: "#1f2937", margin: "0 0 2px", textAlign: "center" }}>Distribution</h2>
+            <DonutChart slices={slices} centerPct={attPct} centerLabel={donutLabel} accent={accent} loading={loading} />
+          </div>
         </div>
-      </div>
     </>
   );
 };
@@ -820,10 +933,10 @@ export default function AttendanceDashboard() {
           params: { InstituteCode: instituteCode },
         });
         const id = res?.data?.Data;
-        console.log("GetInstituteIDByInstituteCode resolved collegeId:", id);
+        //console.log("GetInstituteIDByInstituteCode resolved collegeId:", id);
         setCollegeId(id || null);
       } catch (err) {
-        console.log("GetInstituteIDByInstituteCode error:", err);
+       // console.log("GetInstituteIDByInstituteCode error:", err);
         setCollegeId(null);
       }
     };
@@ -848,47 +961,47 @@ export default function AttendanceDashboard() {
       const res = await agent.get(GetInstituteSummaryByDate, { params });
 
       // ── Full raw response (exactly what the API returned) ──
-      console.log(`[${tab}] Attendance_GetInstituteSummary_ByDate — RAW RESPONSE:`, res);
-      console.log(`[${tab}] Attendance_GetInstituteSummary_ByDate — res.data:`, res?.data);
+      // console.log(`[${tab}] Attendance_GetInstituteSummary_ByDate — RAW RESPONSE:`, res);
+      // console.log(`[${tab}] Attendance_GetInstituteSummary_ByDate — res.data:`, res?.data);
 
       const statusCode = Number(res?.data?.StatusCode ?? res?.data?.statusCode ?? 200);
       const payload    = res?.data?.Data ?? res?.data?.data ?? res?.data ?? null;
 
       if (statusCode === 200 && payload) {
-        console.log(`[${tab}] params sent:`, params);
-        console.log(`[${tab}] payload (Data) received:`, payload);
-        console.log(`[${tab}] Summary — TotalCount/PunchIn/PunchOut/Remaining:`, {
-          TotalCount: payload?.TotalCount,
-          PunchIn:    payload?.PunchIn,
-          PunchOut:   payload?.PunchOut,
-          Remaining:  payload?.Remaining,
-        });
+        // console.log(`[${tab}] params sent:`, params);
+        // console.log(`[${tab}] payload (Data) received:`, payload);
+        // console.log(`[${tab}] Summary — TotalCount/PunchIn/PunchOut/Remaining:`, {
+        //   TotalCount: payload?.TotalCount,
+        //   PunchIn:    payload?.PunchIn,
+        //   PunchOut:   payload?.PunchOut,
+        //   Remaining:  payload?.Remaining,
+        // });
 
       
         const details = Array.isArray(payload?.Details) ? payload.Details : [];
-        console.log(`[${tab}] Details rows count:`, details.length);
-        console.table(
-          details.map((d) => ({
-            UserLoginID: d.UserLoginID,
-            UserName: d.UserName,
-            AttendanceStatus: d.AttendanceStatus,
-            PunchIn: d.PunchIn,
-            PunchInLatitude: d.PunchInLatitude,
-            PunchInLongitude: d.PunchInLongitude,
-            PunchOut: d.PunchOut,
-            PunchOutLatitude: d.PunchOutLatitude,
-            PunchOutLongitude: d.PunchOutLongitude,
-          }))
-        );
+        //console.log(`[${tab}] Details rows count:`, details.length);
+        // console.table(
+        //   details.map((d) => ({
+        //     UserLoginID: d.UserLoginID,
+        //     UserName: d.UserName,
+        //     AttendanceStatus: d.AttendanceStatus,
+        //     PunchIn: d.PunchIn,
+        //     PunchInLatitude: d.PunchInLatitude,
+        //     PunchInLongitude: d.PunchInLongitude,
+        //     PunchOut: d.PunchOut,
+        //     PunchOutLatitude: d.PunchOutLatitude,
+        //     PunchOutLongitude: d.PunchOutLongitude,
+        //   }))
+        // );
 
         setState({ data: payload, loading: false, error: null });
       } else {
-        console.log(`[${tab}] No payload / non-200 statusCode:`, statusCode, res?.data);
+        //console.log(`[${tab}] No payload / non-200 statusCode:`, statusCode, res?.data);
         setState({ data: null, loading: false, error: null });
       }
     } catch (err) {
-      console.log(`[${tab}] Attendance_GetInstituteSummary_ByDate — ERROR:`, err);
-      console.log(`[${tab}] error response data:`, err?.response?.data);
+      // console.log(`[${tab}] Attendance_GetInstituteSummary_ByDate — ERROR:`, err);
+      // console.log(`[${tab}] error response data:`, err?.response?.data);
       const status = err?.status ?? err?.response?.status;
 
       if (status === 400) {
@@ -925,7 +1038,7 @@ export default function AttendanceDashboard() {
   // ── GetCourseByCollegeID: loads Course dropdown options ──
   const fetchCourses = useCallback(async () => {
     if (!collegeId) {
-      console.log("fetchCourses: skipped — collegeId not resolved yet.");
+      // console.log("fetchCourses: skipped — collegeId not resolved yet.");
       setCourses([]);
       return;
     }
@@ -954,7 +1067,7 @@ export default function AttendanceDashboard() {
         setCourses([]);
       }
     } catch (err) {
-      console.log("GetCourseByCollegeID error:", err);
+      // console.log("GetCourseByCollegeID error:", err);
       setCourses([]);
       const msg =
         err?.Message ??
@@ -976,7 +1089,7 @@ export default function AttendanceDashboard() {
     }
 
     if (!collegeId) {
-      console.log("fetchBatches: skipped — collegeId not resolved yet.");
+      // console.log("fetchBatches: skipped — collegeId not resolved yet.");
       setBatches([]);
       return;
     }
@@ -1014,7 +1127,7 @@ export default function AttendanceDashboard() {
         setBatches([]);
       }
     } catch (err) {
-      console.log("GetInstituteCourseBatches error:", err);
+      // console.log("GetInstituteCourseBatches error:", err);
       setBatches([]);
       const msg =
         err?.Message ??

@@ -1384,7 +1384,7 @@ export default function ResultAndCertificate() {
     { key: 'resultStatus',        header: 'Result Status',  headerClassName: 'text-center' },
     { key: 'result',      header: 'Result',      headerClassName: 'text-center', excludeFromExport: true },
     { key: 'certificate', header: 'Certificate', headerClassName: 'text-center', excludeFromExport: true },
-    { key: 'notice',      header: 'Notice',      headerClassName: 'text-center', excludeFromExport: true },
+    //{ key: 'notice',      header: 'Notice',      headerClassName: 'text-center', excludeFromExport: true },
   ]
 
 

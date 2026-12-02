@@ -12,13 +12,10 @@ import {
 } from "../../Endpoints_All/Base/Institute";
 
 // ---- Switches ----
-const DEBUG = true; // console logs. Set false for release.
-const SHOW_BADGE = false; // on-screen red status badge (bottom-left)
-const FAIL_OPEN = false; // false: failed check = Incomplete (popup shows). true: failed = Complete (never locks users out). Use true for release.
-const FORCE_SHOW = false; // true: fake data, no API
-// Which endpoint decides the "Institute Profile" row:
-//   "verified" -> IsVerified (check-request-eligibility)
-//   "eligible" -> IsEligible (check-form-eligibility)
+const DEBUG = true; 
+const SHOW_BADGE = false; 
+const FAIL_OPEN = false; 
+const FORCE_SHOW = false; 
 const PROFILE_CHECK = "verified";
 // ------------------
 
@@ -49,7 +46,7 @@ const NOTES = [
   "Institutes with verified Institute Profile shall only be able to apply for additional course/ units",
 ];
 
-/* ---------------- Response helpers (tolerant) ---------------- */
+
 
 // Case-insensitive property lookup: getKey(row, /^instituteid$/i)
 const getKey = (obj, re) => {
@@ -296,12 +293,11 @@ const CHECKS = {
   },
 };
 
-// `previous` = last known statuses. If a check errors out we keep what we
-// knew before instead of flipping the row to Incomplete.
+
 const loadMandatoryStatus = async (ctx, previous) => {
   const keys = Object.keys(CHECKS);
   const orgIdPromise = resolvePromotingOrgId(ctx);
-  orgIdPromise.catch(() => {}); // avoid unhandled rejection; checks handle it below
+  orgIdPromise.catch(() => {}); 
   const results = await Promise.allSettled(
     keys.map((k) => CHECKS[k](ctx, orgIdPromise)),
   );
@@ -316,7 +312,6 @@ const loadMandatoryStatus = async (ctx, previous) => {
   return map;
 };
 
-/* ---------------- Styles ---------------- */
 
 const S = {
   overlay: {
@@ -403,7 +398,7 @@ const S = {
   },
 };
 
-/* ---------------- Component ---------------- */
+
 
 const MandatoryTaskPopup = ({ userLoginId, instituteId: instituteIdProp }) => {
   const [status, setStatus] = useState(null);

@@ -16,6 +16,7 @@ using Portal.Data;
 using Portal.Business.Worker.Utility;
 using Portal.Entities.Admission;
 using Portal.Entities.Candidate;
+using ICSharpCode.SharpZipLib.Zip;
 
 namespace Portal.Business.Worker.Admission
 {
@@ -147,13 +148,13 @@ namespace Portal.Business.Worker.Admission
 				throw ex;
 			}
 			return dt;
-		}
-		public AdmissionSummaryEntity GetAdmissionSummary(long CandidateID, long ApplicationID, long CourseID, long CollegeID, short RoundID, string UserLoginID, string ReportingStatus, string Flag)
+		} 
+		public AdmissionSummaryEntity GetAdmissionSummary(long CandidateID, long ApplicationID, long CourseID, long CollegeID, short RoundID, string UserLoginID, string ReportingStatus, string Flag, string CreatedByIPAddress)
 		{
 			AdmissionSummaryEntity obj = new AdmissionSummaryEntity();
 			try
 			{
-				DataSet ds = objData.GetAdmissionSummary(CandidateID, ApplicationID, CourseID, CollegeID, RoundID, UserLoginID, ReportingStatus, Flag);
+				DataSet ds = objData.GetAdmissionSummary(CandidateID, ApplicationID, CourseID, CollegeID, RoundID, UserLoginID, ReportingStatus, Flag, CreatedByIPAddress);
 
 				if (ds != null)
 				{
@@ -730,7 +731,7 @@ namespace Portal.Business.Worker.Admission
 			DataSet ds = new DataSet();
 			try
 			{
-				ds = objData.GetAdmissionSummary(CandidateID, ApplicationID, CourseID, CollegeID, RoundID, UserLoginID, ReportingStatus, Flag);
+				ds = objData.GetAdmissionSummary(CandidateID, ApplicationID, CourseID, CollegeID, RoundID, UserLoginID, ReportingStatus, Flag, "");
 
 				if (ds != null)
 				{
@@ -1218,6 +1219,42 @@ namespace Portal.Business.Worker.Admission
         //        Enrol = row.Field<string>("Enrol")
         //    };
         //}
+
+        public string InstituteCreateAdmissionBatches(long CollegeID,  string CreatedByIPAddress)
+        {
+            
+            string retVal = "";
+            try
+            {
+                retVal =objData.InstituteCreateAdmissionBatches(CollegeID, CreatedByIPAddress);
+                if (string.Equals(retVal?.Trim(), "False",
+           StringComparison.OrdinalIgnoreCase))
+                {
+                    retVal = "Batches already created.";
+                }
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "InstituteCreateAdmissionBatches", CollegeID.ToString());
+                retVal = ex.Message;
+            }
+            return retVal;
+        }
+        public bool IsLastDateOfAdmissionApprovalOver(int UserTypeID)
+        {
+            bool retVal = false;
+            try
+            {
+                retVal = objData.IsLastDateOfAdmissionApprovalOver(UserTypeID);
+
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message, "IsLastDateOfAdmissionApprovalOver");
+                throw ex;
+            }
+            return retVal;
+        }
 
     }
 }

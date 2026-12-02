@@ -41,6 +41,16 @@ const getRequestId = (item) => item?.RequestId ?? item?.RequestID ?? item?.Id ??
 const getDisplayName = (item) =>
   item.UserName ?? item.Name ?? item.FullName ?? item.userName ?? item.fullName ?? item.ApplicationID ?? "Unknown";
 
+// Shows the course name only for course-based attendance; otherwise "-".
+// The column itself is always rendered.
+const getCourseNameDisplay = (item) => {
+  const isCourseBased =
+    item?.IsAttendanceCourseBased === true ||
+    String(item?.IsAttendanceCourseBased).toLowerCase() === "true";
+  const name = (item?.CourseName ?? "").toString().trim();
+  return isCourseBased && name ? name : "-";
+};
+
 // approval_status is a tinyint: -1 Rejected, 0 Pending, 1 Approved.
 // The SP already computes ApprovalStatusText for us — this is just a
 // fallback in case a row ever comes back without it.
@@ -331,18 +341,19 @@ const RegularisationTablePanel = ({
   // Column keys line up with the SP's SELECT aliases:
   // RequestId, ApplicationID, AttendanceDate, RequestType, PunchDateTime,
   // PunchRemark, ApprovalStatus / ApprovalStatusText, RequestedOn,
-  // ApproveBy, ApproveOn, ApprovalRemark.
+  // ApproveBy, ApproveOn, ApprovalRemark, CourseName, IsAttendanceCourseBased.
   const columns = useMemo(() => [
-    { key: "rowNo",           header: "Sr No",                    width: "60px",  headerClassName: "text-center", className: "text-center text-gray-400 font-semibold" },
-    { key: "ApplicationID",   header: "Application Id",           width: "130px", headerClassName: "text-left",   className: "text-gray-700 whitespace-nowrap font-mono" },
-    { key: "UserName",        header: "Name",                     width: "auto",  headerClassName: "text-left",   className: "text-gray-800 font-semibold" },
-    { key: "AttendanceDate",  header: "Attendance Date",          width: "130px", headerClassName: "text-center", className: "text-center" },
-    { key: "AttendanceTime",  header: "Attendance Time",          width: "120px", headerClassName: "text-center", className: "text-center" },
-    { key: "RequestType",     header: "Request Type",             width: "170px", headerClassName: "text-left",   className: "text-gray-700" },
-    { key: "RequestedOn",     header: "Request Time",             width: "150px", headerClassName: "text-center", className: "text-center" },
-    { key: "PunchRemark",     header: "Remark",                   width: "220px", headerClassName: "text-left",   className: "text-gray-600" },
-    { key: "ApprovalStatus",  header: "Approval Status",          width: "130px", headerClassName: "text-center", className: "text-center", sortable: false },
-  ], []);
+  { key: "rowNo",           header: "Sr No",                    width: "60px",  headerClassName: "text-center", className: "text-center text-gray-400 font-semibold" },
+  { key: "ApplicationID",   header: "Application Id",           width: "130px", headerClassName: "text-center", className: "text-center text-gray-700 whitespace-nowrap font-mono" },
+  { key: "UserName",        header: "Name",                     width: "auto",  headerClassName: "text-center", className: "text-center text-gray-800 font-semibold" },
+  { key: "CourseName",      header: "Course Name",              width: "auto", headerClassName: "text-center", className: "text-center text-gray-700" },
+  { key: "AttendanceDate",  header: "Attendance Date",          width: "130px", headerClassName: "text-center", className: "text-center" },
+  { key: "AttendanceTime",  header: "Attendance Time",          width: "120px", headerClassName: "text-center", className: "text-center" },
+  { key: "RequestType",     header: "Request Type",             width: "130px", headerClassName: "text-center", className: "text-center text-gray-700" },
+  { key: "RequestedOn",     header: "Request Time",             width: "150px", headerClassName: "text-center", className: "text-center" },
+  { key: "PunchRemark",     header: "Remark",                   width: "auto", headerClassName: "text-center", className: "text-center text-gray-600" },
+  { key: "ApprovalStatus",  header: "Approval Status",          width: "100px", headerClassName: "text-center", className: "text-center", sortable: false },
+], []);
 
   const tableData = useMemo(
     () => pagedRows.map((r, i) => ({ ...r, rowNo: (page - 1) * PAGE_SIZE + i + 1 })),
@@ -352,6 +363,9 @@ const RegularisationTablePanel = ({
   const renderCell = useCallback((item, column) => {
     if (column.key === "UserName") {
       return <span>{getDisplayName(item)}</span>;
+    }
+    if (column.key === "CourseName") {
+      return <span>{getCourseNameDisplay(item)}</span>;
     }
     if (column.key === "AttendanceDate") {
       return <span>{formatDate(item.RequestedPunchDateTime)}</span>;
@@ -365,14 +379,14 @@ const RegularisationTablePanel = ({
     if (column.key === "RequestedOn") {
       return <span>{formatTime(item.RequestedOn)}</span>;
     }
-    if (column.key === "PunchRemark") {
-      const text = item.PunchRemark ?? "—";
-      return (
-        <span style={{ display: "block", whiteSpace: "normal", wordBreak: "break-word", lineHeight: 1.4 }}>
-          {text}
-        </span>
-      );
-    }
+   if (column.key === "PunchRemark") {
+        const text = item.PunchRemark ?? "—";
+        return (
+          <span style={{ display: "block", textAlign: "center", whiteSpace: "normal", wordBreak: "break-word", lineHeight: 1.4 }}>
+            {text}
+          </span>
+        );
+      }
     if (column.key === "ApprovalStatus") {
       const cfg = approvalStatusBadge(item);
       return (

@@ -1577,6 +1577,96 @@ namespace Portal.API.Controllers
             }
         }
 
+
+
+        // ---------- Reusable renderer (same logic as old btnPrint_Click) ----------
+        private byte[] RenderEvaluationFormatPdf(long batchId, string examSubjectType,
+                                                 string subjectCode, int electiveSubjectId,
+                                                 string userLoginId)
+        {
+            LocalReport localReport = new LocalReport();
+            try
+            {
+                // FORMATIVE -> formative template, otherwise normal blank template
+                if (examSubjectType.ToUpper() == "FORMATIVE")
+                    localReport.ReportPath = Path.Combine(
+                        AppDomain.CurrentDomain.BaseDirectory, "RDLCReports", "EvalutionFormativeReportBlank.rdlc");
+                else
+                    localReport.ReportPath = Path.Combine(
+                        AppDomain.CurrentDomain.BaseDirectory, "RDLCReports", "EvalutionReportBlank.rdlc");
+
+                DataSet ds = _examWorker.GetCandidateForEvaluationBlankReportByBatchIDDownload(
+                    batchId, examSubjectType, subjectCode ?? "", electiveSubjectId);
+
+                if (ds == null || ds.Tables.Count < 2 || ds.Tables[0].Rows.Count == 0)
+                    return null;
+
+                localReport.DataSources.Add(new ReportDataSource("Candidate", ds.Tables[0]));
+                localReport.DataSources.Add(new ReportDataSource("Heading", ds.Tables[1]));
+                localReport.SetParameters(new ReportParameter("UserLoginID", userLoginId ?? ""));
+                localReport.Refresh();
+
+                string deviceInfo =
+                    "<DeviceInfo>" +
+                    "  <OutputFormat>PDF</OutputFormat>" +
+                    "  <PageWidth>21cm</PageWidth>" +
+                    "  <PageHeight>29.7cm</PageHeight>" +
+                    "  <MarginTop>0.5cm</MarginTop>" +
+                    "  <MarginLeft>0.5cm</MarginLeft>" +
+                    "  <MarginRight>0.5cm</MarginRight>" +
+                    "  <MarginBottom>0.5cm</MarginBottom>" +
+                    "</DeviceInfo>";
+
+                return localReport.Render(
+                    "PDF", deviceInfo,
+                    out string mimeType, out string encoding, out string fileNameExtension,
+                    out string[] streams, out Warning[] warnings);
+            }
+            finally
+            {
+                localReport.Dispose();
+            }
+        }
+
+        // ---------- Endpoint ----------
+        [HttpGet("evaluation-format-download")]
+        public IActionResult EvaluationFormatDownload(
+      long batchId, string examSubjectType, string subjectCode,
+      int electiveSubjectId, string userLoginId)
+        {
+            try
+            {
+                if (batchId <= 0)
+                    return BadRequest(ApiResponse<string>.ErrorResponse("Invalid batch ID.", 400));
+
+                if (string.IsNullOrWhiteSpace(examSubjectType))
+                    return BadRequest(ApiResponse<string>.ErrorResponse("Invalid subject type.", 400));
+
+                if (string.IsNullOrWhiteSpace(userLoginId))
+                    return BadRequest(ApiResponse<string>.ErrorResponse("User login ID is required.", 400));
+
+               
+
+                byte[] pdf = RenderEvaluationFormatPdf(
+                    batchId, examSubjectType, subjectCode, electiveSubjectId, userLoginId);
+
+                if (pdf == null)
+                    return NotFound(ApiResponse<string>.ErrorResponse(
+                        "No data found for this batch and subject.", 404));
+
+                string fileName = $"EvaluationFormat_{batchId}_{DateTime.Now:ddMMyyyyhhmmss}.pdf";
+                return File(pdf, "application/pdf", fileName);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message,
+                    $"EvaluationFormatDownload BatchId:{batchId} Type:{examSubjectType}");
+                return StatusCode(500, ApiResponse<string>.ErrorResponse(
+                    $"Internal server error: {ex.Message}", 500));
+            }
+        }
+
+
         [HttpGet("candidate-for-evaluation-marks-report-download")]
         public IActionResult GetCandidateForEvaluationMarksReportByBatchIDDownload(long batchId, string examSubjectType, string subjectCode, int evaluationSubjectId)
         {
@@ -4829,7 +4919,98 @@ byte[] renderedBytes =
                         $"Internal server error: {ex.Message}", 500));
             }
         }
-        
+
+
+
+
+        // ---------- Shared renderer: both evaluation PDFs can use this ----------
+        private byte[] BuildEvaluationPdf(string rdlcName, DataSet ds, string userLoginId)
+        {
+            LocalReport localReport = new LocalReport();
+            try
+            {
+                localReport.ReportPath = Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory, "RDLCReports", rdlcName);
+
+                localReport.DataSources.Add(new ReportDataSource("Candidate", ds.Tables[0]));
+                localReport.DataSources.Add(new ReportDataSource("Heading", ds.Tables[1]));
+                localReport.SetParameters(new ReportParameter("UserLoginID", userLoginId ?? ""));
+                localReport.Refresh();
+
+                string deviceInfo =
+                    "<DeviceInfo>" +
+                    "  <OutputFormat>PDF</OutputFormat>" +
+                    "  <PageWidth>21cm</PageWidth>" +
+                    "  <PageHeight>29.7cm</PageHeight>" +
+                    "  <MarginTop>0.5cm</MarginTop>" +
+                    "  <MarginLeft>0.5cm</MarginLeft>" +
+                    "  <MarginRight>0.5cm</MarginRight>" +
+                    "  <MarginBottom>0.5cm</MarginBottom>" +
+                    "</DeviceInfo>";
+
+                return localReport.Render(
+                    "PDF", deviceInfo,
+                    out string mimeType, out string encoding, out string fileNameExtension,
+                    out string[] streams, out Warning[] warnings);
+            }
+            finally
+            {
+                localReport.Dispose();
+            }
+        }
+
+        // ---------- Marks report endpoint (Print button on the marks page) ----------
+        [HttpGet("evaluation-marks-report-download")]
+        public IActionResult EvaluationMarksReportDownload(
+            long batchId, string examSubjectType, string subjectCode,
+            int evaluationSubjectId, string userLoginId)
+        {
+            try
+            {
+                if (batchId <= 0)
+                    return BadRequest(ApiResponse<string>.ErrorResponse("Invalid batch ID.", 400));
+
+                if (string.IsNullOrWhiteSpace(examSubjectType))
+                    return BadRequest(ApiResponse<string>.ErrorResponse("Invalid subject type.", 400));
+
+                if (string.IsNullOrWhiteSpace(userLoginId))
+                    return BadRequest(ApiResponse<string>.ErrorResponse("User login ID is required.", 400));
+
+                // Same user-type check you settled on in EvaluationFormatDownload
+                //int.TryParse(User.FindFirst("UserTypeID")?.Value, out int userTypeId);
+                //if (userTypeId != 61 && userTypeId != 62)
+                //    return StatusCode(403, ApiResponse<string>.ErrorResponse(
+                //        "You are not authorized to download this report.", 403));
+
+                DataSet ds = _examWorker.GetCandidateForEvaluationMarksReportByBatchIDDownload(
+                    batchId, examSubjectType, subjectCode ?? "", evaluationSubjectId);
+
+                if (ds == null || ds.Tables.Count < 2)
+                    return NotFound(ApiResponse<string>.ErrorResponse(
+                        "No data found for this batch and subject.", 404));
+                //if (ds == null || ds.Tables.Count < 2 || ds.Tables[0].Rows.Count == 0)
+                //    return NotFound(ApiResponse<string>.ErrorResponse(
+                //        "No data found for this batch and subject.", 404));
+
+                byte[] pdf = BuildEvaluationPdf("EvalutionReport.rdlc", ds, userLoginId);
+
+                string fileName = $"EvaluationMarks_{batchId}_{DateTime.Now:ddMMyyyyhhmmss}.pdf";
+                return File(pdf, "application/pdf", fileName);
+            }
+            catch (Exception ex)
+            {
+                CommonHelper.SaveException(ex.Message,
+                    $"EvaluationMarksReportDownload BatchId:{batchId} Type:{examSubjectType}");
+                return StatusCode(500, ApiResponse<string>.ErrorResponse(
+                    $"Internal server error: {ex.Message}", 500));
+            }
+        }
+
+
+
+
+
+
         [HttpPost("btnPrintAll_Click")]
         public IActionResult BCLSPrintAllCertificates(
     [FromBody] BCLSPrintAllRequest request)
@@ -5739,6 +5920,39 @@ byte[] renderedBytes =
         }
 
 
+        [HttpGet("GetExaminationWiseRegularRepeaterCount")]
+        public IActionResult GetExaminationWiseRegularRepeaterCount(
+            [FromQuery] int examinationID1)
+        {
+            try
+            {
+                if (examinationID1 <= 0)
+                {
+                    return BadRequest(
+                        ApiResponse<string>.ErrorResponse(
+                            "Invalid Examination ID.", 400));
+                }
+
+                var result = _examWorker.GetExaminationWiseRegularRepeaterCount(examinationID1);
+
+                return Ok(
+                    ApiResponse<DataTable>.SuccessResponse(
+                        result,
+                        "Examination wise regular and repeater count retrieved successfully.",
+                        200));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(
+                    500,
+                    ApiResponse<string>.ErrorResponse(
+                        $"Internal server error: {ex.Message}",
+                        500));
+            }
+        }
+
+
+
         #region Supporting Types
 
         internal sealed class PdfEntry
@@ -5973,6 +6187,79 @@ byte[] renderedBytes =
                         500
                     )
                 );
+            }
+        }
+
+        [HttpGet("twoYear-result-status")]
+        public IActionResult GetTwoYearResultStatus(int userTypeId, int examTypeId, int examinationId, int marksSubmissionStatus,
+            long instituteId, long evaluationCenterId, long courseId, string subjectCode, int subjectTypeId, string userLoginId, int districtId = 0)
+        {
+            try
+            {
+                var result = _examWorker.GetTwoYearResultStatus(userTypeId, examTypeId, examinationId, marksSubmissionStatus,
+                    instituteId, evaluationCenterId, courseId, subjectCode, subjectTypeId, userLoginId, districtId);
+                return Ok(ApiResponse<DataSet>.SuccessResponse(result, "Result status retrieved successfully.", 200));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ApiResponse<string>.ErrorResponse($"Internal server error: {ex.Message}", 500));
+            }
+        }
+        [HttpGet("sixMonth-twoYear-result-status")]
+        public IActionResult GetSixMonthOneYearResultStatus(int userTypeId, int examTypeId, int examinationId, int marksSubmissionStatus,
+            long instituteId, long evaluationCenterId, long courseId, string subjectCode, int subjectTypeId, string userLoginId, int districtId=0)
+        {
+            try
+            {
+                var result = _examWorker.GetSixMonthOneYearResultStatus(userTypeId, examTypeId, examinationId, marksSubmissionStatus,
+                    instituteId, evaluationCenterId, courseId, subjectCode, subjectTypeId, userLoginId, districtId);
+                return Ok(ApiResponse<DataSet>.SuccessResponse(result, "Result status retrieved successfully.", 200));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ApiResponse<string>.ErrorResponse($"Internal server error: {ex.Message}", 500));
+            }
+        }
+
+        [HttpGet("GetAdmissionYearByExaminationID")]
+        public IActionResult GetAdmissionYearByExaminationID(int examinationId)
+        {
+            try
+            {
+                var result = _examWorker.GetAdmissionYearByExaminationID(examinationId);
+                return Ok(ApiResponse<DataTable>.SuccessResponse(result, "Admission Year retrieved successfully.", 200));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ApiResponse<string>.ErrorResponse($"Internal server error: {ex.Message}", 500));
+            }
+        }
+        [HttpGet("GetInstituteCourseResultSummary")]
+        public IActionResult GetInstituteCourseResultSummary(int userTypeId, int examTypeId, int examinationId,
+        long instituteId, long courseId, string userLoginId, int districtId = 0, int marksSubmissionStatus = 0)
+        {
+            try
+            {
+                var result = _examWorker.GetInstituteCourseResultSummary(userTypeId, examTypeId, examinationId,
+                    instituteId, courseId, userLoginId, districtId, marksSubmissionStatus);
+                return Ok(ApiResponse<DataSet>.SuccessResponse(result, "Result Summary retrieved successfully.", 200));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ApiResponse<string>.ErrorResponse($"Internal server error: {ex.Message}", 500));
+            }
+        }
+        [HttpGet("GetCourseByCollegeIDExamID")]
+        public IActionResult GetCourseByCollegeIDExamID(int examinationId, long instituteId)
+        {
+            try
+            {
+                var result = _examWorker.GetCourseByCollegeIDExamID(examinationId, instituteId);
+                return Ok(ApiResponse<DataTable>.SuccessResponse(result, "Courses retrieved successfully.", 200));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ApiResponse<string>.ErrorResponse($"Internal server error: {ex.Message}", 500));
             }
         }
     }

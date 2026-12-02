@@ -989,7 +989,7 @@ export default function LOIApplicationPrintForm() {
         const top = (window.screen.height - popupHeight) / 2;
 
         const popup = window.open(
-            `${window.location.origin}/React/InstituteDetailsPrint?instituteId=${finalInstituteId}&courseCode=${courseCode}`,
+            `${window.location.origin}/InstituteDetailsPrint?instituteId=${finalInstituteId}&courseCode=${courseCode}`,
             'InstituteDetailsPrint',
             `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
         );
@@ -1023,7 +1023,7 @@ export default function LOIApplicationPrintForm() {
         const top = (window.screen.height - popupHeight) / 2
 
         window.open(
-            `${window.location.origin}/React/StaffPrintApplicationForm?staffID=${staffid}&userLoginID=${staffId}`,
+            `${window.location.origin}/StaffPrintApplicationForm?staffID=${staffid}&userLoginID=${staffId}`,
             'StaffProfile',
             `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
         )
@@ -1045,7 +1045,7 @@ export default function LOIApplicationPrintForm() {
         const top = (window.screen.height - popupHeight) / 2
 
         window.open(
-            `${window.location.origin}/React/StaffPrintApplicationForm?staffID=${memberStaffID}&userLoginID=${staffId}`,
+            `${window.location.origin}/StaffPrintApplicationForm?staffID=${memberStaffID}&userLoginID=${staffId}`,
             'StaffProfile',
             `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
         )
@@ -1060,7 +1060,7 @@ export default function LOIApplicationPrintForm() {
         const top = (window.screen.height - popupHeight) / 2
 
         window.open(
-            `${window.location.origin}/React/StaffPrintApplicationForm?staffID=${instAuthStaffID}&userLoginID=${instAuthUserLoginID}`,
+            `${window.location.origin}/StaffPrintApplicationForm?staffID=${instAuthStaffID}&userLoginID=${instAuthUserLoginID}`,
             'StaffProfile',
             `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
         )
@@ -1094,7 +1094,7 @@ export default function LOIApplicationPrintForm() {
         const top = (window.screen.height - popupHeight) / 2
 
         window.open(
-            `${window.location.origin}/React/StaffPrintApplicationForm?staffID=${memberStaffID}&userLoginID=${staffId}`,
+            `${window.location.origin}/StaffPrintApplicationForm?staffID=${memberStaffID}&userLoginID=${staffId}`,
             'StaffProfile',
             `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
         )
@@ -1109,7 +1109,7 @@ export default function LOIApplicationPrintForm() {
         const top = (window.screen.height - popupHeight) / 2
 
         window.open(
-            `${window.location.origin}/React/PromotingOrganizationPrint?instituteId=${instituteID}&promotingOrgId=${promotingOrg.ApplicationID}&userLoginID=${userLoginID}`,
+            `${window.location.origin}/PromotingOrganizationPrint?instituteId=${instituteID}&promotingOrgId=${promotingOrg.ApplicationID}&userLoginID=${userLoginID}`,
             'PromotingOrganization',
             `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
         )

@@ -150,52 +150,77 @@ const EvaluationStatus = () => {
     }
   };
 
-  const handleUnlock = async () => {
+const handleUnlock = async () => {
     try {
-      setUnlockLoading(true);
+        setUnlockLoading(true);
+        clearMessage();
 
-      if (!userInfo) {
-        SwalHelper.error("Error", "User information not found.");
-        return;
-      }
+        if (!userInfo) {
+            SwalHelper.error("Error", "User information not found.");
+            return;
+        }
 
+        const res = await agent.post(UpdateEvaluationMarksUnlock, {
+            batchID: hdnBatchID,
+            subjectCode: hdnSubjectCode,
+            userLoginID: userLoginID,
+            ipAddress: ipAddress,
+            subjectType: hdnSubjectType,
+        });
 
-      const res = await agent.post(UpdateEvaluationMarksUnlock, {
-        batchID: hdnBatchID,
-        subjectCode: hdnSubjectCode,
-        userLoginID: userLoginID,
-        ipAddress: ipAddress,
-        subjectType: hdnSubjectType,
-      });
+        const responseData = res?.data;
 
-      const returnValue = res?.data?.Data ?? res?.data ?? "";
+        const returnValue =
+            responseData?.Data ??
+            responseData?.data ??
+            responseData?.Result ??
+            responseData?.result ??
+            responseData?.Message ??
+            responseData?.message ??
+            responseData;
 
-      if (
-        returnValue === "Y" ||
-        returnValue?.toString().toUpperCase() === "Y" ||
-        res?.data?.success === true
-      ) {
-        clear();
-        showMessage("Unlocked Successfully.", "success");
-      } else {
-        showMessage(
-          typeof returnValue === "string" && returnValue
-            ? returnValue
-            : "Failed to unlock. Please try again.",
-          "danger"
-        );
-      }
+        const normalizedValue =
+            typeof returnValue === "string"
+                ? returnValue.trim().toUpperCase()
+                : returnValue;
+
+        const isFailed =
+            normalizedValue === "N" ||
+            normalizedValue === "FALSE" ||
+            responseData?.success === false ||
+            responseData?.Success === false ||
+            responseData?.status === false;
+
+        if (res.status >= 200 && res.status < 300 && !isFailed) {
+            clear();
+            showMessage("Unlocked Successfully.", "success");
+        } else {
+            showMessage(
+                typeof returnValue === "string" && returnValue.trim()
+                    ? returnValue
+                    : "Failed to unlock. Please try again.",
+                "danger"
+            );
+        }
+
     } catch (error) {
-      showMessage(
-        error?.response?.data?.message ??
-        error?.message ??
-        "Failed to unlock. Please try again.",
-        "danger"
-      );
+        console.error("Unlock API Error:", error);
+
+        const errorData = error?.response?.data;
+
+        showMessage(
+            typeof errorData === "string"
+                ? errorData
+                : errorData?.message ||
+                  errorData?.Message ||
+                  "Failed to unlock. Please try again.",
+            "danger"
+        );
+
     } finally {
-      setUnlockLoading(false);
+        setUnlockLoading(false);
     }
-  };
+};
 
   const getStatusStyle = (status) => {
     if (!status) return "bg-gray-200 text-gray-700";

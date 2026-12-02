@@ -76,6 +76,7 @@ const ApprovalCandidateListPage = () => {
         districtName,
         batchId,
         batchType,
+        batchTypeId,
         setSummary: setFilterSummary,
         setErrorMessage
     }) => {
@@ -113,6 +114,7 @@ const ApprovalCandidateListPage = () => {
                 CollegeID: Number(collegeId) || 1,
                 AdmissionYearID: Number(admissionYearId),
                 BatchID: Number(batchId) || 0,
+                BatchTypeID: Number(batchTypeId) || 0,
                 Flag: "AA",
                 RegionID: Number(regionId) || 0,
             };

@@ -18,7 +18,7 @@ import {
 } from "../../../Endpoints_All/Examination/Exam";
  import { useAuth } from "../../../Hooks/AuthContext";
 
-const ResultAndCertificate = () => {
+const CenturyResultAndStatusPrinting = () => {
   
   const { userInfo } = useAuth();
   const loggedInUserID = userInfo?.UserID || 0;
@@ -380,4 +380,4 @@ const ResultAndCertificate = () => {
   );
 };
 
-export default ResultAndCertificate;
+export default CenturyResultAndStatusPrinting;

@@ -5,8 +5,9 @@ import { ThemeContext } from "../Context/ThemeContext";
 const CitizenCharter = () => {
     const { color } = useContext(ThemeContext);
 
-    const pdfUrl = "https://msbsvet.blob.core.windows.net/msbsvet/msbsvetlive/notifications/%E0%A4%AE%E0%A4%B9%E0%A4%BE%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%20%E0%A4%B0%E0%A4%BE%E0%A4%9C%E0%A5%8D%E0%A4%AF%20%E0%A4%95%E0%A5%8C%E0%A4%B6%E0%A4%B2%E0%A5%8D%E0%A4%AF,%20%E0%A4%B5%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%B8%E0%A4%BE%E0%A4%AF%20%E0%A4%B6%E0%A4%BF%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%A3%20%E0%A4%B5%20%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A4%BF%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%A3%20%E0%A4%AE%E0%A4%82%E0%A4%A1%E0%A4%B3%20-%20%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A5%80%E0%A4%95%E0%A4%BE%E0%A4%82%E0%A4%9A%E0%A5%80%20%E0%A4%B8%E0%A4%A8%E0%A4%A6%20-%20%E0%A5%A9%E0%A5%A6.%E0%A5%A6%E0%A5%AA.%E0%A5%A8%E0%A5%A6%E0%A5%A8%E0%A5%AB.pdf";
+    const pdfUrl = "https://msbsvetnew.blob.core.windows.net/msbsvet/msbsvetlive/notifications/%E0%A4%AE%E0%A4%B9%E0%A4%BE%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%20%E0%A4%B0%E0%A4%BE%E0%A4%9C%E0%A5%8D%E0%A4%AF%20%E0%A4%95%E0%A5%8C%E0%A4%B6%E0%A4%B2%E0%A5%8D%E0%A4%AF,%20%E0%A4%B5%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%B8%E0%A4%BE%E0%A4%AF%20%E0%A4%B6%E0%A4%BF%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%A3%20%E0%A4%B5%20%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A4%BF%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%A3%20%E0%A4%AE%E0%A4%82%E0%A4%A1%E0%A4%B3%20-%20%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A5%80%E0%A4%95%E0%A4%BE%E0%A4%82%E0%A4%9A%E0%A5%80%20%E0%A4%B8%E0%A4%A8%E0%A4%A6%20-%20%E0%A5%A8%E0%A5%A6%E0%A5%A8%E0%A5%AC.pdf";
 
+    
     return (
         <div className="w-full p-6">
             <fieldset className="rounded-lg border border-gray-300 bg-white p-4 shadow-lg">

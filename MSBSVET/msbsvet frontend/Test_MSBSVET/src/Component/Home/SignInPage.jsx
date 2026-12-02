@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { Card, CardContent } from "@mui/material";
 import user from "../../assets/login-bro.svg";
 import { ThemeContext } from "../Context/ThemeContext";
-import { X, User, UserPlus, RefreshCw } from "lucide-react";
+import { X, User, UserPlus, RefreshCw, CheckCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   AccountLogin,
@@ -24,7 +24,7 @@ const UpdatedSignInPage = ({ onLoginStateChange }) => {
   const [showSignInPopup, setShowSignInPopup] = useState(false);
   const captchaRef = useRef(null);
   const [isCaptchaValid, setIsCaptchaValid] = useState(false);
-  const canvasRef = useRef(null);
+
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
@@ -50,10 +50,10 @@ const UpdatedSignInPage = ({ onLoginStateChange }) => {
     profileId: "",
     password: "",
     captcha: "",
+    captchaId: ""
   });
 
   const { startLoading, stopLoading, isLoading } = useLoading();
-  const [captchaText, setCaptchaText] = useState("");
   const [captchaMessage, setCaptchaMessage] = useState("");
   const [userType, setUserType] = useState("");
   const { login } = useAuth();
@@ -94,71 +94,27 @@ const UpdatedSignInPage = ({ onLoginStateChange }) => {
     }
   }
 
-  function generateCaptcha() {
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    return Array.from(
-      { length: 4 },
-      () => chars[Math.floor(Math.random() * chars.length)]
-    ).join("");
-  }
-
-  const drawCaptcha = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d");
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    ctx.fillStyle = "#f0f0f0";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    for (let i = 0; i < 5; i++) {
-      ctx.strokeStyle = "rgba(0, 0, 0, 0.3)";
-      ctx.beginPath();
-      ctx.moveTo(Math.random() * canvas.width, Math.random() * canvas.height);
-      ctx.lineTo(Math.random() * canvas.width, Math.random() * canvas.height);
-      ctx.stroke();
-    }
-
-    ctx.font = "30px Arial";
-    ctx.fillStyle = "#000";
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "center";
-
-    const x = canvas.width / 2;
-    const y = canvas.height / 2 + 5;
-    const angle = (Math.random() - 0.5) * 0.4;
-
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.fillText(captchaText, 0, 0);
-    ctx.restore();
-  };
 
   useEffect(() => {
     if (showSignInPopup) {
-      const newCaptcha = generateCaptcha();
-      setCaptchaText(newCaptcha);
       setCaptchaMessage("");
-      setFormData({ profileId: "", password: "", captcha: "" });
-      setValidationErrors({ profileId: "", password: "", captcha: "" });
+
+      setFormData({
+        profileId: "",
+        password: "",
+        captcha: "",
+        captchaId: ""
+      });
+
+      setValidationErrors({
+        profileId: "",
+        password: "",
+        captcha: ""
+      });
+
       setLoginError("");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showSignInPopup]);
-
-  useEffect(() => {
-    if (captchaText) drawCaptcha();
-  }, [captchaText]);
-
-  const refreshCaptcha = () => {
-    const newCaptcha = generateCaptcha();
-    setCaptchaText(newCaptcha);
-    setCaptchaMessage("");
-    setFormData((prev) => ({ ...prev, captcha: "" }));
-    setValidationErrors((prev) => ({ ...prev, captcha: "" }));
-  };
 
   const handleRegisterClick = () => setShowPopup(true);
   const handleSignInClick = () => setShowSignInPopup(true);
@@ -308,19 +264,26 @@ const UpdatedSignInPage = ({ onLoginStateChange }) => {
 
     if (!validateForm()) return;
 
-    const captchaValid = await captchaRef.current?.validate();
-    if (!captchaValid) {
-        //captchaRef.current?.refresh();
-        setTimeout(() => {
-            captchaRef.current?.refresh();
-        }, 1000);
-        return;
+    if (!formData.captchaId) {
+      setValidationErrors(prev => ({
+        ...prev,
+        captcha: 'CAPTCHA not loaded. Please refresh.'
+      }));
+      return;
     }
-    setCaptchaMessage(t("Correct_CAPTCHA"));
 
+    const captchaValid = await captchaRef.current?.validate();
+
+    if (!captchaValid) {
+      return;
+    }
+
+    setCaptchaMessage('Correct CAPTCHA');
     loginProcess({
       userLoginID: formData.profileId,
       userPassword: passwordtohash(formData.password),
+      captchaId: formData.captchaId,
+      captchaAnswer: formData.captcha
     });
   };
 
@@ -332,6 +295,7 @@ const UpdatedSignInPage = ({ onLoginStateChange }) => {
     if (userType === "Candidate") navigate("/candidate/register");
     else if (userType === "Staff") navigate("/staff/register");
     else if (userType === "Institute") navigate("/institute/register");
+    else if (userType === "Promoting Organization") navigate("/Registration/PromotingOrganizationRegistration");
     setShowPopup(false);
   };
 
@@ -376,6 +340,7 @@ const UpdatedSignInPage = ({ onLoginStateChange }) => {
           <div className="flex items-center justify-evenly">
             <div className="text-lg text-gray-700">{t("Existing_User_Question")}</div>
             <button
+              type="button"
               onClick={handleSignInClick}
               style={{
                 backgroundColor: color,
@@ -390,6 +355,7 @@ const UpdatedSignInPage = ({ onLoginStateChange }) => {
           <div className="flex items-center justify-evenly mt-5">
             <div className="text-lg text-gray-700">{t("Not_Registered_Question")}</div>
             <button
+              type="button"
               onClick={handleRegisterClick}
               style={{
                 backgroundColor: color,
@@ -499,15 +465,16 @@ const UpdatedSignInPage = ({ onLoginStateChange }) => {
                       ref={captchaRef}
                       name="captcha"
                       label=""
-                      type="alphanumeric"
-                      difficulty="easy"
+                      type="math"
+                      difficulty="medium"
                       required
                       clearable
                       enableVoice
-                      onChange={(value) =>
+                      onChange={(value, captchaId) =>
                         setFormData((prev) => ({
                           ...prev,
                           captcha: value,
+                          captchaId: captchaId || prev.captchaId
                         }))
                       }
                       onValidationChange={handleCaptchaValidation}
@@ -517,13 +484,8 @@ const UpdatedSignInPage = ({ onLoginStateChange }) => {
 
                 {captchaMessage && (
                   <div className="text-center text-sm">
-                    <span
-                      className={
-                        captchaMessage.includes("✅") || captchaMessage.includes("बरोबर")
-                          ? "text-green-600"
-                          : "text-red-600"
-                      }
-                    >
+                    <span className="text-green-600 flex items-center justify-center gap-1">
+                      <CheckCircle size={16} />
                       {captchaMessage}
                     </span>
                   </div>
@@ -594,6 +556,9 @@ const UpdatedSignInPage = ({ onLoginStateChange }) => {
                 <option value="Staff">{t("Staff/Management")}</option>
                 <option value="Institute">
                   {t("Skill_Developement_Institute")}
+                </option>
+                <option value="Promoting Organization">
+                  {t("Promoting_Organization")}
                 </option>
               </select>
 

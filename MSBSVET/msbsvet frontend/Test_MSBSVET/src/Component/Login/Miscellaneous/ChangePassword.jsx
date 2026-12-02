@@ -14,17 +14,17 @@ const ChangePasswordForm = () => {
         newPassword: '',
         confirmPassword: ''
     });
-   const [userDetails, setUserDetails] = useState({
-    profileId: '',
-    userName: ''
-});
+    const [userDetails, setUserDetails] = useState({
+        profileId: '',
+        userName: ''
+    });
     const [errors, setErrors] = useState({});
     const [loading, setLoading] = useState(false);
     const [loadingUserDetails, setLoadingUserDetails] = useState(true);
     const [message, setMessage] = useState({ type: '', text: '' });
     const [ipAddress, setIpAddress] = useState("");
     const { color } = useContext(ThemeContext);
-      const {userInfo} = useAuth();
+    const { userInfo } = useAuth();
     // const [showConfirmDialog, setShowConfirmDialog] = useState(false);
     const [oldPasswordValidation, setOldPasswordValidation] = useState({
         isChecking: false,
@@ -32,16 +32,16 @@ const ChangePasswordForm = () => {
     });
 
 
-    useEffect (() => {
+    useEffect(() => {
         fetchIP();
-       
-    },[]);
+
+    }, []);
 
     useEffect(() => {
         const fetchUserDetails = async () => {
             try {
                 setLoadingUserDetails(true);
-               
+
                 const userTypeID = userInfo.UserTypeID;
                 const userLoginID = userInfo.UserLoginID;
                 const userID = userInfo.UserID;
@@ -62,12 +62,12 @@ const ChangePasswordForm = () => {
                 const userDetailsArray = response.data;
                 const userDetails = userDetailsArray[0]; // API returns an array, take first item
 
-               if (userDetails) {
-    setUserDetails({
-        profileId: userDetails.UserLoginID,
-        userName: userDetails.UserName
-    });
-} else {
+                if (userDetails) {
+                    setUserDetails({
+                        profileId: userDetails.UserLoginID,
+                        userName: userDetails.UserName
+                    });
+                } else {
                     setMessage({ type: 'error', text: 'User details not found.' });
                 }
 
@@ -148,7 +148,7 @@ const ChangePasswordForm = () => {
         `,
             icon: 'warning',
             showCancelButton: true,
-          confirmButtonColor: '#28a745',
+            confirmButtonColor: '#28a745',
             cancelButtonColor: '#6c757d',
             confirmButtonText: 'Yes, Change Password',
             cancelButtonText: 'Cancel',
@@ -237,7 +237,7 @@ const ChangePasswordForm = () => {
         }, 1000); // Wait 1 second after user stops typing
 
         return () => clearTimeout(timeoutId);
-    }, [formData.oldPassword, userInfo.UserID]);
+    }, [formData.oldPassword, userInfo?.UserID]);
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;
@@ -338,44 +338,24 @@ const ChangePasswordForm = () => {
     // Improved updatePassword function with better error handling
     const updatePassword = async (userData) => {
         try {
-
-            const response = await agent.post(updatePasswordAPI, userData, {
-                headers: {
-                    'Content-Type': 'application/json',
-                    // Add authorization header if your API requires it
-                    // 'Authorization': `Bearer ${token}`,
-                },
-                timeout: 10000, // 10 second timeout
-            });
+            const response = await agent.post(
+                updatePasswordAPI,
+                userData,
+                {
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    timeout: 10000,
+                }
+            );
 
             return response.data;
-        } catch (error) {
-            console.error('Error updating password:', {
-                message: error.message,
-                status: error.response?.status,
-                statusText: error.response?.statusText,
-                data: error.response?.data,
-                config: {
-                    url: error.config?.url,
-                    method: error.config?.method,
-                    headers: error.config?.headers
-                }
-            });
 
-            // Re-throw with more specific error information
-            if (error.response) {
-                // Server responded with error status
-                throw new Error(`Server error: ${error.response.status} - ${error.response.data?.message || error.response.statusText}`);
-            } else if (error.request) {
-                // Request was made but no response received
-                throw new Error('Network error: No response from server');
-            } else {
-                // Something else happened
-                throw new Error(`Request error: ${error.message}`);
-            }
+        } catch (error) {
+            console.error("Update Password API Error:", error.response || error);
+            throw error;
         }
     };
-
     // Improved handleConfirmChange function
     const handleConfirmChange = async () => {
         setLoading(true);
@@ -406,13 +386,16 @@ const ChangePasswordForm = () => {
 
             const result = await updatePassword(updateData);
 
-            // Check if the API returned a success indicator
+
+            // Check explicit failure responses, if provided by the API
             if (
-                result &&
-                result.error &&
-                !result.error.toLowerCase().includes("success")
+                result?.success === false ||
+                result?.status === false ||
+                (typeof result?.error === "string" && result.error.length > 0)
             ) {
-                throw new Error(result.message || result.error || 'Password update failed');
+                throw new Error(
+                    result?.message || result?.error || "Password update failed."
+                );
             }
 
             setMessage({
@@ -429,48 +412,40 @@ const ChangePasswordForm = () => {
             setTimeout(() => {
                 sessionStorage.clear();
                 localStorage.clear(); // Also clear localStorage if used
-                window.location.href = '/React/Public/Home';
+                window.location.href = '/Public/Home';
             }, 3000);
 
         } catch (error) {
-            console.error('Password change failed:', error);
+            console.error("Password change failed:", error);
 
-            // Provide more specific error messages
-            let errorMessage = 'Failed to change password. Please try again.';
+            const responseData = error.response?.data;
 
-            if (error.message.includes('Network error')) {
-                errorMessage = 'Network connection failed. Please check your connection and try again.';
-            } else if (error.message.includes('Server error: 401')) {
-                errorMessage = 'Authentication failed. Please log in again.';
-            } else if (error.message.includes('Server error: 400')) {
-                errorMessage = 'Invalid password data. Please check your input.';
-            } else if (error.message.includes('Server error: 500')) {
-                errorMessage = 'Server error occurred. Please try again later.';
-            } else if (error.message.includes('Missing user information')) {
-                errorMessage = 'Session expired. Please log in again.';
-                // Redirect to login immediately
-                setTimeout(() => {
-                    sessionStorage.clear();
-                    localStorage.clear();
-                    window.location.href = '/';
-                }, 2000);
-            }
+            const errorMessage =
+                typeof responseData === "string"
+                    ? responseData
+                    : responseData?.message ||
+                    responseData?.Message ||
+                    error.message ||
+                    "Failed to change password.";
 
-            setMessage({ type: 'error', text: errorMessage });
-            // setShowConfirmDialog(false);
+            setMessage({
+                type: "error",
+                text: errorMessage
+            });
+
         } finally {
             setLoading(false);
         }
     };
 
-     const fetchIP = async () => {
+    const fetchIP = async () => {
         try {
             const ip = await getDeviceIP();
             setIpAddress(ip);
         } catch (err) {
             console.error("Failed to get IP:", err);
         }
-        };
+    };
 
 
 
@@ -496,14 +471,14 @@ const ChangePasswordForm = () => {
     return (
         <div className="min-h-screen bg-gray-50 py-8 px-4">
             <div className="max-w-3xl mx-auto">
-                
-                      <fieldset className='mb-4 rounded-md border p-4'>
-                <legend
-                    className={`flex ${color} items-center text-base font-semibold text-white border-2 border-gray-300 px-5 py-1.5 rounded-md ml-4`}
-                >
-                    <span>Change Password</span>
-                </legend>
-                 <div className="p-6">
+
+                <fieldset className='mb-4 rounded-md border p-4'>
+                    <legend
+                        className={`flex ${color} items-center text-base font-semibold text-white border-2 border-gray-300 px-5 py-1.5 rounded-md ml-4`}
+                    >
+                        <span>Change Password</span>
+                    </legend>
+                    <div className="p-6">
                         <div className="bg-red-50 border border-red-200 rounded-md p-4 mb-6">
                             <p className="text-red-700 text-sm">
                                 <strong>Note:</strong> Password should have <strong>minimum 8 characters</strong> and <strong>maximum of 15 characters</strong> with <strong>1 Capital Alphabet</strong>, <strong>1 Number</strong> and <strong>1 Special Character</strong>.
@@ -686,8 +661,8 @@ const ChangePasswordForm = () => {
                 </fieldset>
 
 
-                   
-               
+
+
             </div>
         </div>
     );

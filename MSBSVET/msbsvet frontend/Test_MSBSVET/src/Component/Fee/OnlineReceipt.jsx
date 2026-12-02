@@ -1,271 +1,264 @@
 import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import independencedayindia20 from "../../assets/independencedayindia20.jpg"
+import independencedayindia20 from "../../assets/independencedayindia20.jpg";
 import { GetTransactionDetails } from "../../Endpoints_All/Fee/feeManagement";
 import BoardLogo from "../../assets/Board Logo - small size.jpg";
 import agent from "../../lib/api/agent";
 import useLoading from "../../Hooks/useLoading";
 
 const OnlineReceipt = () => {
-    const [searchParams] = useSearchParams();
-    const transactionId = searchParams.get("TransactionID");
+  const [searchParams] = useSearchParams();
+  const transactionId = searchParams.get("TransactionID");
 
-    const [receiptData, setReceiptData] = useState(null);
-    const { startLoading, stopLoading } = useLoading();
+  const [receiptData, setReceiptData] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const { startLoading, stopLoading } = useLoading();
 
-    useEffect(() => {
-        if (transactionId) {
-            fetchTransactionDetails();
-        } else {
-            stopLoading();
-        }
-    }, [transactionId]);
+  useEffect(() => {
+    if (transactionId) {
+      fetchTransactionDetails();
+    } else {
+      stopLoading();
+    }
+  }, [transactionId]);
 
-    useEffect(() => {
-        if (receiptData?.TransactionID) {
-            const timer = setTimeout(() => {
-                document.title =
-                    `${receiptData?.PayeeDisplayApplicationId || "Payment"}-PaymentReceipt`
-                        .replaceAll("/", "_");
+  useEffect(() => {
+    if (receiptData?.TransactionID) {
+      const timer = setTimeout(() => {
+        document.title =
+          `${receiptData?.PayeeDisplayApplicationId || "Payment"}-PaymentReceipt`.replaceAll(
+            "/",
+            "_",
+          );
 
-                window.print();
-            }, 500);
+        window.print();
+      }, 500);
 
-            return () => clearTimeout(timer);
-        }
-    }, [receiptData]);
+      return () => clearTimeout(timer);
+    }
+  }, [receiptData]);
 
-    const fetchTransactionDetails = async () => {
-        startLoading();
-
-        try {
-            const response = await agent.post(
-                `${GetTransactionDetails}?TransactionID=${transactionId}`
-            );
-
-            if (response?.data?.Status === "Success") {
-                setReceiptData(response.data.Data);
-            } else {
-                setReceiptData(null);
-            }
-        } catch (error) {
-            console.error("Error fetching transaction details:", error);
-            setReceiptData(null);
-        } finally {
-            stopLoading();
-        }
-    };
-
-    const getReceiptTitle = () => {
-        const purpose = receiptData?.Purpose?.toUpperCase()?.trim();
-
-        if (purpose === "INSTITUTE REGISTRATION FEE") {
-            return "Institute Registration Fee Receipt";
-        } else if (purpose === "INSPECTION FEE") {
-            return "Inspection Fee Receipt";
-        } else if (purpose === "APPLICATION FORM FEE") {
-            return "Application Form Fee Receipt";
-        } else {
-            return "Examination Fee Receipt";
-        }
-    };
-
-    const getTransactionStatus = () => {
-        let status = receiptData?.IsPaid === true ? "Paid" : "Failed";
-
-        if (receiptData?.IsRefunded) {
-            status += " (Refunded)";
-        } else if (receiptData?.IsChargeBackAccepted) {
-            status += " (Refunded Through ChargeBack)";
-        }
-
-        return status;
-    };
-
-    if (!receiptData) {
-        return (
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    height: "100vh",
-                    fontSize: "16px",
-                    color: "red"
-                }}
-            >
-                Receipt not found.
-            </div>
-        );
+  const fetchTransactionDetails = async () => {
+    if (!transactionId) {
+      setReceiptData(null);
+      setIsLoading(false);
+      return;
     }
 
+    setIsLoading(true);
+    startLoading();
+
+    try {
+      const response = await agent.post(
+        `${GetTransactionDetails}?TransactionID=${transactionId}`,
+      );
+
+      if (response?.data?.Status === "Success" && response?.data?.Data) {
+        setReceiptData(response.data.Data);
+      } else {
+        setReceiptData(null);
+      }
+    } catch (error) {
+      console.error("Error fetching transaction details:", error);
+      setReceiptData(null);
+    } finally {
+      setIsLoading(false);
+      stopLoading();
+    }
+  };
+
+  const getReceiptTitle = () => {
+    const purpose = receiptData?.Purpose?.toUpperCase()?.trim();
+
+    if (purpose === "INSTITUTE REGISTRATION FEE") {
+      return "Institute Registration Fee Receipt";
+    } else if (purpose === "INSPECTION FEE") {
+      return "Inspection Fee Receipt";
+    } else if (purpose === "APPLICATION FORM FEE") {
+      return "Application Form Fee Receipt";
+    } else {
+      return "Examination Fee Receipt";
+    }
+  };
+
+  const getTransactionStatus = () => {
+    let status = receiptData?.IsPaid === true ? "Paid" : "Failed";
+
+    if (receiptData?.IsRefunded) {
+      status += " (Refunded)";
+    } else if (receiptData?.IsChargeBackAccepted) {
+      status += " (Refunded Through ChargeBack)";
+    }
+
+    return status;
+  };
+
+  if (isLoading) {
     return (
-        <div
-            id="receiptPageWrapper"
-            style={{
-                lineHeight: "normal",
-                fontFamily: "'Poppins', sans-serif"
-            }}
-        >
-            <style>{receiptStyles}</style>
-
-            <table className="receipt-header">
-                <tbody>
-                    <tr>
-                        <td className="left-logo">
-                            <img
-                                src={independencedayindia20}
-                                alt="Left Logo"
-                            />
-                        </td>
-
-                        <td className="header-content">
-                            <span>Government of Maharashtra</span>
-                            <br />
-
-                            <span>
-                                Skill, Employment, Entrepreneurship and Innovation Department
-                            </span>
-                            <br />
-
-                            <span className="board-name">
-                                Maharashtra State Board of Skill, Vocational Education and Training
-                            </span>
-                            <br />
-
-                            <span className="receipt-title">
-                                {getReceiptTitle()}
-                            </span>
-                            <br />
-
-                            <span className="application-heading">
-                                Application ID
-                            </span>
-                            {" : "}
-                            <span className="application-id">
-                                {receiptData?.PayeeDisplayApplicationId}
-                            </span>
-                        </td>
-
-                        <td className="right-logo">
-                            <img
-                                src={BoardLogo}
-                                alt="Right Logo"
-                            />
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td colSpan="3" className="header-bottom"></td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <table className="receipt-table">
-                <tbody>
-                    <tr>
-                        <td className="receipt-label">
-                            Candidate Name
-                        </td>
-                        <td className="receipt-value">
-                            {receiptData?.PayeeName}
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td className="receipt-label">
-                            Admission Session
-                        </td>
-                        <td className="receipt-value">
-                            {receiptData?.AcademicYear}
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td className="receipt-label">
-                            Course Type
-                        </td>
-                        <td className="receipt-value">
-                            {receiptData?.Course}
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td className="receipt-label">
-                            Amount Paid ( ₹ )
-                        </td>
-                        <td className="receipt-value">
-                            {receiptData?.FeeAmount}
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td className="receipt-label">
-                            Transaction Number
-                        </td>
-                        <td className="receipt-value">
-                            {receiptData?.TransactionID}
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td className="receipt-label">
-                            Date &amp; Time Of Payment
-                        </td>
-                        <td className="receipt-value">
-                            {receiptData?.PaymentDate}
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td className="receipt-label">
-                            Transaction Status
-                        </td>
-                        <td
-                            className={`receipt-value ${receiptData?.IsPaid === true
-                                    ? "paid-status"
-                                    : "failed-status"
-                                }`}
-                        >
-                            {getTransactionStatus()}
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td colSpan="2" className="refund-message">
-                            In case of any failure in processing your transaction,
-                            deducted amount will be refunded to your respective bank
-                            account within 7 working days from the date of the failed
-                            transaction.
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td className="footer-left">
-                            <span className="label-font">Place</span> : Mumbai
-                        </td>
-
-                        <td className="footer-right">
-                            For Finance Officer, MSBSVET, Mumbai
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td className="footer-left">
-                            <span className="label-font">Date</span> :{" "}
-                            {receiptData?.PaymentDate}
-                        </td>
-
-                        <td className="footer-right">
-                            <span className="system-generated">
-                                This is system generated receipt and hence does not require sign.
-                            </span>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          height: "100vh",
+        }}
+      >
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mx-auto" />
+          <p className="mt-3">Loading receipt...</p>
         </div>
+      </div>
     );
+  }
+
+  if (!receiptData) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          height: "100vh",
+          fontSize: "16px",
+          color: "red",
+        }}
+      >
+        Receipt not found.
+      </div>
+    );
+  }
+
+  return (
+    <div
+      id="receiptPageWrapper"
+      style={{
+        lineHeight: "normal",
+        fontFamily: "'Poppins', sans-serif",
+      }}
+    >
+      <style>{receiptStyles}</style>
+
+      <table className="receipt-header">
+        <tbody>
+          <tr>
+            <td className="left-logo">
+              <img src={independencedayindia20} alt="Left Logo" />
+            </td>
+
+            <td className="header-content">
+              <span>Government of Maharashtra</span>
+              <br />
+
+              <span>
+                Skill, Employment, Entrepreneurship and Innovation Department
+              </span>
+              <br />
+
+              <span className="board-name">
+                Maharashtra State Board of Skill, Vocational Education and
+                Training
+              </span>
+              <br />
+
+              <span className="receipt-title">{getReceiptTitle()}</span>
+              <br />
+
+              <span className="application-heading">Application ID</span>
+              {" : "}
+              <span className="application-id">
+                {receiptData?.PayeeDisplayApplicationId}
+              </span>
+            </td>
+
+            <td className="right-logo">
+              <img src={BoardLogo} alt="Right Logo" />
+            </td>
+          </tr>
+
+          <tr>
+            <td colSpan="3" className="header-bottom"></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <table className="receipt-table">
+        <tbody>
+          <tr>
+            <td className="receipt-label">Candidate Name</td>
+            <td className="receipt-value">{receiptData?.PayeeName}</td>
+          </tr>
+
+          <tr>
+            <td className="receipt-label">Admission Session</td>
+            <td className="receipt-value">{receiptData?.AcademicYear}</td>
+          </tr>
+
+          <tr>
+            <td className="receipt-label">Course Type</td>
+            <td className="receipt-value">{receiptData?.Course}</td>
+          </tr>
+
+          <tr>
+            <td className="receipt-label">Amount Paid ( ₹ )</td>
+            <td className="receipt-value">{receiptData?.FeeAmount}</td>
+          </tr>
+
+          <tr>
+            <td className="receipt-label">Transaction Number</td>
+            <td className="receipt-value">{receiptData?.TransactionID}</td>
+          </tr>
+
+          <tr>
+            <td className="receipt-label">Date &amp; Time Of Payment</td>
+            <td className="receipt-value">{receiptData?.PaymentDate}</td>
+          </tr>
+
+          <tr>
+            <td className="receipt-label">Transaction Status</td>
+            <td
+              className={`receipt-value ${
+                receiptData?.IsPaid === true ? "paid-status" : "failed-status"
+              }`}
+            >
+              {getTransactionStatus()}
+            </td>
+          </tr>
+
+          <tr>
+            <td colSpan="2" className="refund-message">
+              In case of any failure in processing your transaction, deducted
+              amount will be refunded to your respective bank account within 7
+              working days from the date of the failed transaction.
+            </td>
+          </tr>
+
+          <tr>
+            <td className="footer-left">
+              <span className="label-font">Place</span> : Mumbai
+            </td>
+
+            <td className="footer-right">
+              For Finance Officer, MSBSVET, Mumbai
+            </td>
+          </tr>
+
+          <tr>
+            <td className="footer-left">
+              <span className="label-font">Date</span> :{" "}
+              {receiptData?.PaymentDate}
+            </td>
+
+            <td className="footer-right">
+              <span className="system-generated">
+                This is system generated receipt and hence does not require
+                sign.
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
 };
 
 const receiptStyles = `

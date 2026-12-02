@@ -15,6 +15,7 @@ export const GetUsersList = `${baseURL}/api/UserManagement/GetUsersList`;
 export const SaveUser = `${baseURL}/api/UserManagement/SaveUser`;
 export const ActivateOrDeactivateUser = `${baseURL}/api/UserManagement/ActivateOrDeactivateUser`;
 export const ActivityStatus = `${baseURL}/api/ActivityStatus`;
+export const SaveProjectConfigurationDetails =`${baseURL}/api/ProjectConfiguration/SaveProjectConfigurationDetails`
 
 export const ExecuteReport = `${baseURL}/api/Report/ExecuteReport`;
 

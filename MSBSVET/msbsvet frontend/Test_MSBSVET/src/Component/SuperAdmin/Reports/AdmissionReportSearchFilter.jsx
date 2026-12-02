@@ -292,6 +292,13 @@ const AdmissionReportSearchFilter = ({
       return;
     }
     setSelectedInstituteId(instituteId);
+    setSelectedCourseId("");
+    setSelectedBatchType("");
+    setSelectedBatchId("");
+
+    setBatchTypeOptions([]);
+    setBatchIdOptions([]);
+    setAllBatchData([]);
 
     try {
       setIsLoadingCourses(true);
@@ -305,12 +312,15 @@ const AdmissionReportSearchFilter = ({
         `/api/Admission/courses-by-college/${instituteId}/${admissionYearId}`,
         {
           params: {
-            flag: reportType === "pending-for-approval" ? "P" : "A"
+            flag:
+              reportType === "pending-for-approval"
+                ? "P"
+                : reportType === "admission-rejected-candidates"
+                  ? "R"
+                  : "A"
           }
         }
       );
-
-
 
       let courses = [];
 
@@ -534,12 +544,13 @@ const AdmissionReportSearchFilter = ({
 
           return {
             value: batchId,
-            label: batchId, // Batch ID dropdown
+            label: batchId,
 
             batchType: batch.Text
               .replace(batchId, "")
-              .replace(/\(\)/g, "")
-              .trim()
+              .trim(),
+
+            BatchTypeID: Number(batch.Group) || 0
           };
         });
 
@@ -707,8 +718,16 @@ const AdmissionReportSearchFilter = ({
       setErrorMessage("");
 
       try {
+        const selectedBatchData = allBatchData.find(
+          batch => String(batch.value) === String(selectedBatchId)
+        );
+
+        // If Batch ID is not selected, get BatchTypeID from selected Session
+        const selectedSessionData = allBatchData.find(
+          batch => batch.batchType === selectedBatchType
+        );
+
         await customSearchHandler({
-          // Optional filters
           courseId: selectedCourseId || 0,
           courseName: selectedCourse?.label || "",
 
@@ -726,6 +745,17 @@ const AdmissionReportSearchFilter = ({
             reportType === "admission-rejected-candidates"
               ? ""
               : selectedBatchType || "",
+
+          // IMPORTANT
+          batchTypeId:
+            reportType === "admission-rejected-candidates"
+              ? 0
+              : Number(
+                selectedBatchData?.BatchTypeID ??
+                selectedSessionData?.BatchTypeID ??
+                0
+              ),
+
           districtId: selectedDistrictId || 0,
           districtName: selectedDistrict?.label || "",
 
@@ -756,7 +786,15 @@ const AdmissionReportSearchFilter = ({
           Number(selectedInstituteId || instituteNumericId) || 0,
 
         AdmissionYearID: Number(selectedAdmissionYearId),
-
+        BatchTypeID: Number(
+          allBatchData.find(
+            x => String(x.value) === String(selectedBatchId)
+          )?.BatchTypeID ??
+          allBatchData.find(
+            x => x.batchType === selectedBatchType
+          )?.BatchTypeID ??
+          0
+        ),
         BatchID: Number(selectedBatchId) || 0,
 
         Flag:
@@ -939,6 +977,11 @@ const AdmissionReportSearchFilter = ({
               value={selectedCourseId}
               onChange={(value) => {
                 setSelectedCourseId(value);
+                setSelectedBatchType("");
+                setSelectedBatchId("");
+                setBatchTypeOptions([]);
+                setBatchIdOptions([]);
+                setAllBatchData([]);
 
                 if (
                   value &&

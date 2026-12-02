@@ -24,6 +24,7 @@ namespace Portal.Entities.Institute
         public DateTime? EffectiveDate { get; set; }
         public string UserLoginID { get; set; }
         public string IPAddress { get; set; }
+        public long UnitNo { get; set; }
     }
 
     public class CourseApprovalOrderDetailEntity

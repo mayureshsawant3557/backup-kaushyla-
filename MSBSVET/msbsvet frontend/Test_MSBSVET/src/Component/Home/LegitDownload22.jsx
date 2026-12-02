@@ -1,11 +1,13 @@
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import IframeWrapper from '../formcomponent/LegitIframeWrapper';
+import { useTranslation } from 'react-i18next';
 
 const LegitDownload22 = ({ onBack }) => {
+    const { t } = useTranslation();
     return (
         <div>
-            <div className="max-w-8xl mx-auto px-9 mt-6">
+            {/* <div className="max-w-8xl mx-auto px-9 mt-6">
                 <button
                     onClick={onBack}
                     className="flex items-center gap-3 px-4 py-2 rounded-full 
@@ -16,14 +18,14 @@ const LegitDownload22 = ({ onBack }) => {
                     <ArrowLeft className="h-6 w-6" />
                     Back to Certificate Selection
                 </button>
-            </div>
+            </div> */}
             
            
             <div className="lgt-content">
                 <IframeWrapper
                     id="lgtdoc_iframe"
                     src="https://msbsd.legitdoc.com/#/"
-                    title="Download Certificate (2020 - 2022)"
+                    title={t('Download_Certificate_2021_2022')}
                     eventName="msbsdDocDownloaderHeight"
                     width="100%"
                     frameBorder="0"

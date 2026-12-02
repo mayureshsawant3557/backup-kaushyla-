@@ -139,6 +139,8 @@ const BatchTransferNew = () => {
         });
 
         let rawData = res?.data?.Data || res?.data || [];
+        console.log("sssssssssssssssssss",rawData);
+        
        
         const normalized = rawData.map((b) => ({
           Value: b.Value || b.Id || b.BatchID,
@@ -176,11 +178,12 @@ const BatchTransferNew = () => {
     SwalHelper.loading("Searching...", "Fetching candidate list.");
 
     try {
-      const res = await agent.get(
-        `${GetBatchWiseAdmittedCandidate}/${instituteName}/${courseName}/${batch}`
-      );
+      debugger;
+      
+    const res = await agent.get(`${GetBatchWiseAdmittedCandidate}/${batch}`);
+  
       SwalHelper.close();
-
+ 
       const data = res?.data?.Data || res?.data || [];
       setTableData(data);
       setSearchDone(true);

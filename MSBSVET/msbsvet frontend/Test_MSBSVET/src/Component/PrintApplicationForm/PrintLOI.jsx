@@ -114,7 +114,7 @@ const PrintLOI = () => {
     const top = (window.screen.height - popupHeight) / 2
 
     window.open(
-      `${window.location.origin}/React/StaffPrintApplicationForm?staffID=${authorizedPerson.staffId}&userLoginID=${authorizedPerson.userLoginId}`,
+      `${window.location.origin}/StaffPrintApplicationForm?staffID=${authorizedPerson.staffId}&userLoginID=${authorizedPerson.userLoginId}`,
       'StaffProfile',
       `width=${popupWidth},height=${popupHeight},left=${left},top=${top},resizable=yes,scrollbars=yes`
     )

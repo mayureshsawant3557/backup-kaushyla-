@@ -1,4 +1,3 @@
-
 // import React, { useState, useContext, useEffect } from "react";
 // import { ThemeContext } from "../../Context/ThemeContext";
 // import { FaFileAlt } from "react-icons/fa";
@@ -6,18 +5,16 @@
 // import agent from "../../../lib/api/agent";
 // import { useSearchParams,useNavigate } from "react-router-dom";
 // import {
-//   resultstatusbybatchidAPI, 
+//   resultstatusbybatchidAPI,
 // } from "../../../Endpoints_All/Examination/Exam";
 // import { useAuth } from "../../../Hooks/AuthContext";
 // import FilteredTableComponent from "../../formcomponent/FilteredTableComponent";
-
 
 // const InfoItem = ({ label, value }) => (
 //   <div className="text-gray-700">
 //     {label} <span className="font-semibold text-gray-900">{value ?? "-"}</span>
 //   </div>
 // );
-
 
 // const parseAnchorHtml = (value) => {
 //   if (typeof value !== "string" || !value.includes("<a")) return null;
@@ -37,7 +34,6 @@
 //     return {};
 //   }
 // };
-
 
 // const downloadFileFromUrl = async (url, suggestedName) => {
 //   try {
@@ -59,7 +55,6 @@
 //   }
 // };
 
-
 // const filenameFromUrl = (url) => {
 //   try {
 //     const clean = url.split("?")[0];
@@ -78,7 +73,6 @@
 //     return "report.pdf";
 //   }
 // };
-
 
 // const ReportCell = ({ value, mode }) => {
 //   const parsed = parseAnchorHtml(value);
@@ -112,14 +106,12 @@
 //   const [searchParams] = useSearchParams();
 //   const navigate = useNavigate();
 
- 
 //   const batchId = batchIdProp ?? searchParams.get("batchId");
 
 //   const [batchInfo, setBatchInfo] = useState(null);
 //   const [subjectResults, setSubjectResults] = useState([]);
 //   const [loading, setLoading] = useState(false);
 
- 
 //   const handleViewCandidates = (row) => {
 //     const parsed = parseAnchorHtml(row.ViewCandidateList);
 
@@ -338,20 +330,16 @@ import { ThemeContext } from "../../Context/ThemeContext";
 import { FaFileAlt } from "react-icons/fa";
 import { SwalHelper } from "../../../utils/swalHelper";
 import agent from "../../../lib/api/agent";
-import { useSearchParams,useNavigate } from "react-router-dom";
-import {
-  resultstatusbybatchidAPI, 
-} from "../../../Endpoints_All/Examination/Exam";
+import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
+import { resultstatusbybatchidAPI } from "../../../Endpoints_All/Examination/Exam";
 import { useAuth } from "../../../Hooks/AuthContext";
 import FilteredTableComponent from "../../formcomponent/FilteredTableComponent";
-
 
 const InfoItem = ({ label, value }) => (
   <div className="text-gray-700">
     {label} <span className="font-semibold text-gray-900">{value ?? "-"}</span>
   </div>
 );
-
 
 const parseAnchorHtml = (value) => {
   if (typeof value !== "string" || !value.includes("<a")) return null;
@@ -367,7 +355,6 @@ const parseQueryParamsFromHref = (href) => {
     return {};
   }
 };
-
 
 const downloadFileFromUrl = async (url, suggestedName) => {
   try {
@@ -388,7 +375,6 @@ const downloadFileFromUrl = async (url, suggestedName) => {
   }
 };
 
-
 const filenameFromUrl = (url) => {
   try {
     const clean = url.split("?")[0];
@@ -405,7 +391,6 @@ const filenameFromUrl = (url) => {
     return "report.pdf";
   }
 };
-
 
 const ReportCell = ({ value, mode }) => {
   const parsed = parseAnchorHtml(value);
@@ -436,19 +421,30 @@ const BatchResultStatus = ({ batchId: batchIdProp }) => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
- 
   const batchId = batchIdProp ?? searchParams.get("batchId");
 
   const [batchInfo, setBatchInfo] = useState(null);
   const [subjectResults, setSubjectResults] = useState([]);
   const [loading, setLoading] = useState(false);
+  const location = useLocation();
 
- 
+  const handleBack = () => {
+    const { returnTo, returnState } = location.state || {};
+    if (returnTo) {
+      navigate(returnTo, { state: returnState }); // back to /Exam/ResultStatus with its filters
+    } else {
+      navigate(-1); // opened some other way: previous page
+    }
+  };
+
   const handleViewCandidates = (row) => {
     const parsed = parseAnchorHtml(row.ViewCandidateList);
 
     if (!parsed?.href) {
-      SwalHelper.warning("Not Available", "Candidate list link is not available for this subject.");
+      SwalHelper.warning(
+        "Not Available",
+        "Candidate list link is not available for this subject.",
+      );
       return;
     }
 
@@ -459,7 +455,9 @@ const BatchResultStatus = ({ batchId: batchIdProp }) => {
       return;
     }
 
-    navigate(`/Exam/ResultStatusCandidateList?${new URLSearchParams(params).toString()}`);
+    navigate(
+      `/Exam/ResultStatusCandidateList?${new URLSearchParams(params).toString()}`,
+    );
   };
 
   const loadBatchResultStatus = async () => {
@@ -486,7 +484,10 @@ const BatchResultStatus = ({ batchId: batchIdProp }) => {
         SwalHelper.warning("No Data", "No result data found for this batch.");
       }
     } catch (err) {
-      SwalHelper.error("Error", "Failed to load result status. Please try again.");
+      SwalHelper.error(
+        "Error",
+        "Failed to load result status. Please try again.",
+      );
     } finally {
       setLoading(false);
     }
@@ -498,7 +499,11 @@ const BatchResultStatus = ({ batchId: batchIdProp }) => {
   }, [batchId]);
 
   const columns = [
-    { key: "srNo", header: "Sr. No.", render: (_row, _col, index) => index + 1 },
+    {
+      key: "srNo",
+      header: "Sr. No.",
+      render: (_row, _col, index) => index + 1,
+    },
     { key: "ExamDate", header: "Date" },
     { key: "ExamTime", header: "Timing" },
     { key: "SubjectCodeName", header: "Subject" },
@@ -515,19 +520,22 @@ const BatchResultStatus = ({ batchId: batchIdProp }) => {
   ];
 
   const renderResultCell = (item, column) => {
-    if (column.key === "DownloadAttendanceReport" || column.key === "DownloadEvaluationReport") {
+    if (
+      column.key === "DownloadAttendanceReport" ||
+      column.key === "DownloadEvaluationReport"
+    ) {
       return <ReportCell value={item[column.key]} mode="download" />;
     }
     if (column.key === "ViewCandidateList") {
-  return (
-    <button
-      onClick={() => handleViewCandidates(item)}
-      className="inline-block bg-sky-400 hover:bg-sky-500 text-white text-xs font-semibold px-3 py-1.5 rounded shadow-sm transition-colors"
-    >
-      View
-    </button>
-  );
-}
+      return (
+        <button
+          onClick={() => handleViewCandidates(item)}
+          className="inline-block bg-sky-400 hover:bg-sky-500 text-white text-xs font-semibold px-3 py-1.5 rounded shadow-sm transition-colors"
+        >
+          View
+        </button>
+      );
+    }
     return undefined;
   };
 
@@ -543,10 +551,13 @@ const BatchResultStatus = ({ batchId: batchIdProp }) => {
 
         <div className="px-5 pt-4 pb-5">
           {loading && !batchInfo ? (
-            <div className="text-sm text-gray-500 py-4">Loading batch details...</div>
+            <div className="text-sm text-gray-500 py-4">
+              Loading batch details...
+            </div>
           ) : !batchInfo ? (
             <div className="text-sm text-gray-400 py-4">
-              No batch details found{batchId ? ` for Batch ID: ${batchId}` : ""}.
+              No batch details found{batchId ? ` for Batch ID: ${batchId}` : ""}
+              .
             </div>
           ) : (
             <>
@@ -559,14 +570,26 @@ const BatchResultStatus = ({ batchId: batchIdProp }) => {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-1.5 mb-1.5 text-[14px]">
                 <InfoItem label="Batch ID" value={batchInfo?.BatchID} />
-                <InfoItem label="Batch Status" value={batchInfo?.BatchStatusName} />
+                <InfoItem
+                  label="Batch Status"
+                  value={batchInfo?.BatchStatusName}
+                />
                 <InfoItem label="Exam Type" value={batchInfo?.ExamType} />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-1.5 mb-1.5 text-[14px]">
-                <InfoItem label="Batch Start Date" value={batchInfo?.BatchStartDate} />
-                <InfoItem label="Batch End Date" value={batchInfo?.BatchEndDate} />
-                <InfoItem label="Admission Last Date" value={batchInfo?.AdmissionLastDate} />
+                <InfoItem
+                  label="Batch Start Date"
+                  value={batchInfo?.BatchStartDate}
+                />
+                <InfoItem
+                  label="Batch End Date"
+                  value={batchInfo?.BatchEndDate}
+                />
+                <InfoItem
+                  label="Admission Last Date"
+                  value={batchInfo?.AdmissionLastDate}
+                />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-1.5 mb-1.5 text-[14px]">
@@ -577,22 +600,33 @@ const BatchResultStatus = ({ batchId: batchIdProp }) => {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-x-10 gap-y-1.5 mb-1.5 text-[14px]">
                 <InfoItem label="Examination" value={batchInfo?.Examination} />
-                <InfoItem label="Hall Ticket Issuance Date" value={batchInfo?.HallTicketIssuanceDate} />
-                <InfoItem label="Exam Start Date" value={batchInfo?.ExamStartDate} />
+                <InfoItem
+                  label="Hall Ticket Issuance Date"
+                  value={batchInfo?.HallTicketIssuanceDate}
+                />
+                <InfoItem
+                  label="Exam Start Date"
+                  value={batchInfo?.ExamStartDate}
+                />
               </div>
 
               <div className="mb-1.5 text-[14px]">
                 Evaluation Center Theory{" "}
-                <span className="font-semibold text-gray-900">{batchInfo?.TheoryCenter}</span>
+                <span className="font-semibold text-gray-900">
+                  {batchInfo?.TheoryCenter}
+                </span>
               </div>
               <div className="mb-1.5 text-[14px]">
                 Evaluation Center Practical{" "}
-                <span className="font-semibold text-gray-900">{batchInfo?.PracticalCenter}</span>
+                <span className="font-semibold text-gray-900">
+                  {batchInfo?.PracticalCenter}
+                </span>
               </div>
               <div className="text-[14px]">
                 Training Institute{" "}
                 <span className="font-semibold text-gray-900">
-                  {batchInfo?.InstituteCenterCode} - {batchInfo?.InstituteCenter}
+                  {batchInfo?.InstituteCenterCode} -{" "}
+                  {batchInfo?.InstituteCenter}
                 </span>
               </div>
             </>
@@ -622,6 +656,15 @@ const BatchResultStatus = ({ batchId: batchIdProp }) => {
             emptyStateMessage="No Data Found"
             emptyStateSubMessage="Results for this batch are not available yet."
           />
+        </div>
+        <div className="flex justify-end px-5 pb-5">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="rounded bg-red-600 px-6 py-2 text-sm font-medium text-white transition hover:bg-red-700"
+          >
+            Back
+          </button>
         </div>
       </fieldset>
     </div>

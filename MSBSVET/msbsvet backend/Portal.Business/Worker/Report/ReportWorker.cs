@@ -52,12 +52,12 @@ namespace Portal.Business.Worker.Report
             }
             return ds;
         }
-        public DataSet GetCandidateList(Int64 CourseID, Int64 CollegeID, int AdmissionYearID, string Flag, int RegionID)
+        public DataSet GetCandidateList(Int64 CourseID, Int64 CollegeID, int AdmissionYearID, string Flag, int RegionID, Int64 BatchID,int BatchTypeID)
         {
             DataSet ds = new DataSet();
             try
             {
-                ds = objData.GetCandidateList(CourseID, CollegeID, AdmissionYearID, Flag, RegionID);
+                ds = objData.GetCandidateList(CourseID, CollegeID, AdmissionYearID, Flag, RegionID,BatchID,BatchTypeID);
             }
             catch (Exception ex)
             {
@@ -253,6 +253,21 @@ namespace Portal.Business.Worker.Report
             {
                 CommonHelper.SaveException(ex.Message, "GetGazetteReportData");
                 throw ex;
+            }
+            return dt;
+        }
+
+        public DataTable GetSecurityDepositeDetails() {
+
+            DataTable dt = new DataTable();
+            try
+            {
+                dt = objData.GetSecurityDepositeDetails();
+            }
+            catch (Exception)
+            {
+                CommonHelper.SaveException("Error in GetSecurityDepositeDetails", "GetSecurityDepositeDetails");
+                throw;
             }
             return dt;
         }

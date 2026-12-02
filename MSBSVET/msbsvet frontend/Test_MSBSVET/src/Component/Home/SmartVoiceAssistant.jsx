@@ -27,6 +27,7 @@ import { ThemeContext } from '../Context/ThemeContext';
 import { useAuth } from '../../Hooks/AuthContext';
 import {
     cleanTextForSpeech,
+    getSpokenSummary,
     isSpeechSynthesisSupported,
     isSpeechRecognitionSupported,
     speakText,
@@ -176,7 +177,7 @@ const SmartVoiceAssistant = () => {
     });
 
     const [activeSpeakingMsgId, setActiveSpeakingMsgId] = useState(null);
-    const [ttsEngine, setTtsEngine] = useState('somya');
+    const [ttsEngine, setTtsEngine] = useState('google');
     const [autoplayBlockedHint, setAutoplayBlockedHint] = useState(false);
     const [showFieldDetails, setShowFieldDetails] = useState(false);
 
@@ -2369,10 +2370,11 @@ const SmartVoiceAssistant = () => {
                 }
             }
 
-            // Spoken response via selected neural TTS engine
+            // Spoken response via selected neural TTS engine (concise spoken summary for sub-second speech start)
             if (ttsEnabled && answerText) {
                 const answerLang = data.language || language;
-                speakText(answerText, answerLang, {
+                const spokenText = getSpokenSummary(answerText, 250);
+                speakText(spokenText, answerLang, {
                     engine: ttsEngine,
                     onStart: () => setAssistantState('speaking'),
                     onEnd: () => setAssistantState('idle'),
@@ -2495,7 +2497,7 @@ const SmartVoiceAssistant = () => {
                 >
                     <div className="w-full h-full rounded-full overflow-hidden border-2 border-amber-400 shadow-lg bg-white">
                         <img
-                            src="/react/rotating_gear2.gif"
+                            src="/rotating_gear2.gif"
                             alt="Kaushalya Assistant"
                             className="w-full h-full object-cover"
                         />

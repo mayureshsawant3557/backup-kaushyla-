@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import agent from '../../lib/api/agent';
 import { GetCandidateIDByApplicationID } from '../../Endpoints_All/Base/masterData';
@@ -12,8 +12,18 @@ import { useAuth } from "../../Hooks/AuthContext"
 
 
 const ConfirmAdmissionDetails = () => {
-    const { state } = useLocation();
+    const { state: routeState } = useLocation();
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+
+    // Works both when opened in a new tab (query params) and via in-app navigate(state).
+    // Same shape as before, so every existing `state?.P1`, `state?.C1`... keeps working.
+    const state = {
+        P1: searchParams.get("P1") ?? routeState?.P1,
+        C1: searchParams.get("C1") ?? routeState?.C1,
+        C2: searchParams.get("C2") ?? routeState?.C2,
+        R1: searchParams.get("R1") ?? routeState?.R1,
+    };
 
     const { userInfo } = useAuth();
     const user = userInfo;
@@ -55,8 +65,14 @@ const ConfirmAdmissionDetails = () => {
     const isInstitute =
         user?.UserTypeID === 61;
 
+    // Wait for the logged-in user before loading (in a new tab, userInfo may not be ready on first render)
     useEffect(() => {
+        if (!user) return;
         fetchAdmissionSummary();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user]);
+
+    useEffect(() => {
         fetchIP();
     }, []);
 
@@ -66,11 +82,10 @@ const ConfirmAdmissionDetails = () => {
         const courseID = data?.AllotmentSummary?.CourseID || state?.C1;
         const collegeID = data?.AllotmentSummary?.CollegeID || state?.C2;
 
-
         if (courseID && collegeID) {
             fetchBatches(courseID, collegeID);
-        } else {
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [data]);
 
     const fetchIP = async () => {
@@ -79,6 +94,22 @@ const ConfirmAdmissionDetails = () => {
             setIpAddress(ip);
         } catch (err) {
         }
+    };
+
+    // After DVETO approve/reject: tell the opener tab to refresh its list, close this tab.
+    // If the browser refuses to close it (e.g. not opened via window.open), fall back to navigating.
+    const closeAndRefreshParent = () => {
+        try {
+            window.opener?.postMessage(
+                { type: "ADMISSION_UPDATED" },
+                window.location.origin
+            );
+        } catch (e) {
+        }
+        window.close();
+        setTimeout(() => {
+            navigate("/Admission/CandidateListPendingForDvetOApproval");
+        }, 300);
     };
 
     const getAdmissionStatusMessage = async (
@@ -96,10 +127,8 @@ const ConfirmAdmissionDetails = () => {
                 }
             );
 
-
             return response.data || "";
         } catch (error) {
-
             return "";
         }
     };
@@ -116,7 +145,7 @@ const ConfirmAdmissionDetails = () => {
                 }
             );
             if (
-                response.data === true ||
+                response.data === false ||
                 response.data === 0 ||
                 response.data === "0"
             ) {
@@ -133,9 +162,35 @@ const ConfirmAdmissionDetails = () => {
         }
     };
 
+
+    const CreateAdmissionbatch = async () => {
+        try {
+
+            const response = await agent.post(
+                "/api/Admission/InstituteCreateAdmissionBatches",
+                {
+                    collegeID: state?.C2,
+                    createdByIPAddress: ipAddress
+                }
+            );
+
+            return response.data;
+        } catch (error) {
+            console.error(
+                "Error creating admission batches:",
+                error.response?.data || error.message
+            );
+            throw error;
+        }
+    };
+
+
+
     const fetchAdmissionSummary = async () => {
         try {
             setLoading(true);
+
+            const CreateAdmissionbatchResponse = await CreateAdmissionbatch();
 
             const isAdmissionDateValid = await checkAdmissionDate();
 
@@ -162,7 +217,8 @@ const ConfirmAdmissionDetails = () => {
                             roundID: 0,
                             userLoginID: user?.UserLoginID,
                             reportingStatus: "Y",
-                            flag: "null"
+                            flag: "null",
+                            CreatedByIPAddress: ipAddress
                         }
                     }
                 );
@@ -178,7 +234,8 @@ const ConfirmAdmissionDetails = () => {
                             roundID: state?.R1,
                             userLoginID: user?.UserLoginID,
                             reportingStatus: "N",
-                            flag: "ConfirmAdmission"
+                            flag: "ConfirmAdmission",
+                            CreatedByIPAddress: ipAddress
                         }
                     }
                 );
@@ -318,7 +375,6 @@ const ConfirmAdmissionDetails = () => {
 
 
                 if (!details || (Array.isArray(details) && details.length === 0) || Object.keys(details).length === 0) {
-                    // Show popup message that batch details are not available
                     await Swal.fire({
                         icon: 'warning',
                         title: 'Batch Details Not Available',
@@ -403,7 +459,7 @@ const ConfirmAdmissionDetails = () => {
         return null;
     };
 
-    // Build XML string for documents verification status 
+    // Build XML string for documents verification status
     const buildDocumentsXML = () => {
         let xmlString = "<DocumentList>";
 
@@ -447,7 +503,8 @@ const ConfirmAdmissionDetails = () => {
                     roundID: state?.R1,
                     userLoginID: user?.UserLoginID,
                     reportingStatus: "Y",
-                    flag: "PrintAdmissionLetter"
+                    flag: "PrintAdmissionLetter",
+                    CreatedByIPAddress: ipAddress
                 }
             });
 
@@ -555,6 +612,7 @@ const ConfirmAdmissionDetails = () => {
         }
         return styles;
     };
+
     const fetchRejectionSummaryForPrint = async () => {
         try {
             const candidateRes = await agent.get(
@@ -571,7 +629,9 @@ const ConfirmAdmissionDetails = () => {
                     roundID: state?.R1,
                     userLoginID: user?.UserLoginID,
                     reportingStatus: "R",
-                    flag: "PrintAdmissionLetter"
+                    flag: "PrintAdmissionLetter",
+                    CreatedByIPAddress: ipAddress
+
                 }
             });
 
@@ -823,8 +883,6 @@ const ConfirmAdmissionDetails = () => {
                         }
                     });
 
-
-
                     if (verifyResponse.data?.Data === true || verifyResponse.data?.Data === "true" || verifyResponse.data === true) {
                         return true;
                     }
@@ -958,15 +1016,15 @@ const ConfirmAdmissionDetails = () => {
             return false;
         }
 
-        if (!totalCourseFees || parseFloat(totalCourseFees) <= 0) {
-            await Swal.fire({
-                icon: 'warning',
-                title: 'Validation Error',
-                text: 'Please enter Total Course Fees',
-                confirmButtonColor: '#3085d6'
-            });
-            return false;
-        }
+        // if (!totalCourseFees || parseFloat(totalCourseFees) <= 0) {
+        //     await Swal.fire({
+        //         icon: 'warning',
+        //         title: 'Validation Error',
+        //         text: 'Please enter Total Course Fees',
+        //         confirmButtonColor: '#3085d6'
+        //     });
+        //     return false;
+        // }
 
         if (!amountPaid || parseFloat(amountPaid) < 0) {
             await Swal.fire({
@@ -1176,6 +1234,7 @@ const ConfirmAdmissionDetails = () => {
 
         return true;
     };
+
     const handleDVETOApprove = async () => {
         const result = await Swal.fire({
             title: "Approve Admission",
@@ -1222,7 +1281,7 @@ const ConfirmAdmissionDetails = () => {
                     confirmButtonColor: "#28a745"
                 });
 
-                navigate("/Admission/CandidateListPendingForDvetOApproval"); // or your required page
+                closeAndRefreshParent();
             }
             else {
                 await Swal.fire({
@@ -1297,7 +1356,7 @@ const ConfirmAdmissionDetails = () => {
                     confirmButtonColor: "#28a745"
                 });
 
-                navigate("/Admission/CandidateListPendingForDvetOApproval"); // optional
+                closeAndRefreshParent();
             }
             else {
                 await Swal.fire({
@@ -1695,7 +1754,7 @@ const ConfirmAdmissionDetails = () => {
                                         </td>
                                     </tr>
 
-                                    {/* Row 3 (FIXED) */}
+                                    {/* Row 3 */}
                                     <tr>
                                         <td style={{ padding: '6px 8px' }}>
                                             <span className="text-muted">Belong to PWD :</span>
@@ -1704,7 +1763,7 @@ const ConfirmAdmissionDetails = () => {
                                             </span>
                                         </td>
 
-                                        <td></td> {/* ✅ important to maintain structure */}
+                                        <td></td>
                                     </tr>
 
                                 </tbody>
@@ -1722,7 +1781,7 @@ const ConfirmAdmissionDetails = () => {
                         <div className="table-responsive">
                             <table className="table table-bordered mb-0" style={{ fontSize: '14px', width: '100%' }}>
                                 <thead>
-                                    {data?.CandidateQualificationSummaryList.some((d) => d?.QualificationGroup == 'B') ? (
+                                    {data?.CandidateQualificationSummaryList?.some((d) => d?.QualificationGroup == 'B') ? (
                                         <tr style={{ backgroundColor: '#f8f9fa' }}>
                                             <th style={{ padding: '10px 8px', fontWeight: '600', textAlign: 'center', border: '1px solid #dee2e6' }}>Highest Standard Attended</th>
                                             <th style={{ padding: '10px 8px', fontWeight: '600', textAlign: 'center', border: '1px solid #dee2e6' }}>Year Of Appearing</th>
@@ -1890,148 +1949,32 @@ const ConfirmAdmissionDetails = () => {
                         </div>
                         <div className="card-body" style={{ padding: '16px 20px' }}>
                             <div className="row">
-                                <div className="col-md-6 mb-3">
-                                    <div>
-                                        <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
-                                            Course Name :
-                                        </span>
-                                        <span className="fw-semibold ms-2">
-                                            {courseDetails?.Course || '-'}
-                                        </span>
+                                {[
+                                    { label: "Course Name :", value: courseDetails?.Course },
+                                    { label: "Course Code :", value: courseDetails?.CourseCode },
+                                    { label: "Course Approved By :", value: courseDetails?.CourseApprover },
+                                    { label: "Sector :", value: courseDetails?.Sector },
+                                    { label: "Duration :", value: courseDetails?.Duration },
+                                    { label: "Minimum Entry Qualification :", value: courseDetails?.MinimumEntryQualification },
+                                    { label: "Minimum Age :", value: courseDetails?.MinimumAge },
+                                    { label: "NSQF Level :", value: courseDetails?.NSQFLevel },
+                                    { label: "Full Time / Part Time :", value: courseDetails?.FullTimePartTime },
+                                    { label: "Mandatory Criteria At Entry Qualification :", value: courseDetails?.MandatoryCriteriaAtEntryQualification },
+                                    { label: "Intake Per Unit :", value: courseDetails?.IntakePerUnit },
+                                    { label: "Training Fee Category :", value: courseDetails?.TrainingFeeCategory },
+                                    { label: "Course Type :", value: courseDetails?.CourseType }
+                                ].map((item, idx) => (
+                                    <div key={idx} className="col-md-6 mb-3">
+                                        <div>
+                                            <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
+                                                {item.label}
+                                            </span>
+                                            <span className="fw-semibold ms-2">
+                                                {item.value || '-'}
+                                            </span>
+                                        </div>
                                     </div>
-                                </div>
-
-                                <div className="col-md-6 mb-3">
-                                    <div>
-                                        <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
-                                            Course Code :
-                                        </span>
-                                        <span className="fw-semibold ms-2">
-                                            {courseDetails?.CourseCode || '-'}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="col-md-6 mb-3">
-                                    <div>
-                                        <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
-                                            Course Approved By :
-                                        </span>
-                                        <span className="fw-semibold ms-2">
-                                            {courseDetails?.CourseApprover || '-'}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="col-md-6 mb-3">
-                                    <div>
-                                        <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
-                                            Sector :
-                                        </span>
-                                        <span className="fw-semibold ms-2">
-                                            {courseDetails?.Sector || '-'}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="col-md-6 mb-3">
-                                    <div>
-                                        <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
-                                            Duration :
-                                        </span>
-                                        <span className="fw-semibold ms-2">
-                                            {courseDetails?.Duration || '-'}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="col-md-6 mb-3">
-                                    <div>
-                                        <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
-                                            Minimum Entry Qualification :
-                                        </span>
-                                        <span className="fw-semibold ms-2">
-                                            {courseDetails?.MinimumEntryQualification || '-'}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="col-md-6 mb-3">
-                                    <div>
-                                        <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
-                                            Minimum Age :
-                                        </span>
-                                        <span className="fw-semibold ms-2">
-                                            {courseDetails?.MinimumAge || '-'}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="col-md-6 mb-3">
-                                    <div>
-                                        <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
-                                            NSQF Level :
-                                        </span>
-                                        <span className="fw-semibold ms-2">
-                                            {courseDetails?.NSQFLevel || '-'}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="col-md-6 mb-3">
-                                    <div>
-                                        <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
-                                            Full Time / Part Time :
-                                        </span>
-                                        <span className="fw-semibold ms-2">
-                                            {courseDetails?.FullTimePartTime || '-'}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="col-md-6 mb-3">
-                                    <div>
-                                        <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
-                                            Mandatory Criteria At Entry Qualification :
-                                        </span>
-                                        <span className="fw-semibold ms-2">
-                                            {courseDetails?.MandatoryCriteriaAtEntryQualification || '-'}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="col-md-6 mb-3">
-                                    <div>
-                                        <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
-                                            Intake Per Unit :
-                                        </span>
-                                        <span className="fw-semibold ms-2">
-                                            {courseDetails?.IntakePerUnit || '-'}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="col-md-6 mb-3">
-                                    <div>
-                                        <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
-                                            Training Fee Category :
-                                        </span>
-                                        <span className="fw-semibold ms-2">
-                                            {courseDetails?.TrainingFeeCategory || '-'}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <div className="col-md-6 mb-3">
-                                    <div>
-                                        <span style={{ color: "#6c757d", display: "inline-block", minWidth: "150px", fontWeight: "500" }}>
-                                            Course Type :
-                                        </span>
-                                        <span className="fw-semibold ms-2">
-                                            {courseDetails?.CourseType || '-'}
-                                        </span>
-                                    </div>
-                                </div>
+                                ))}
 
                                 <div className="col-md-6 mb-3">
                                 </div>
@@ -2075,10 +2018,18 @@ const ConfirmAdmissionDetails = () => {
                                                     {doc.DocumentName || '-'}
                                                 </td>
                                                 <td style={{ padding: '10px', border: '1px solid #dee2e6', textAlign: 'center' }}>
-                                                    {doc.DocumentUrl ? (
-                                                        <button onClick={() => window.open(doc.DocumentUrl, '_blank')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '28px', padding: '0', lineHeight: '1' }} title="View Document">📄</button>
-                                                    ) : (
+                                                    {String(doc.DocumentUrl ?? '').trim().toUpperCase() === 'N/A' ||
+                                                        String(doc.DocumentUrl ?? '').trim().toUpperCase() === 'NA' ||
+                                                        String(doc.DocumentUrl ?? '').trim() === '' ? (
                                                         <span style={{ color: '#6c757d', fontSize: '12px' }}>No File</span>
+                                                    ) : (
+                                                        <button
+                                                            onClick={() => window.open(doc.DocumentUrl, '_blank')}
+                                                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '28px', padding: '0', lineHeight: '1' }}
+                                                            title="View Document"
+                                                        >
+                                                            📄
+                                                        </button>
                                                     )}
                                                 </td>
                                                 <td style={{ padding: '10px', border: '1px solid #dee2e6', textAlign: 'center' }}>

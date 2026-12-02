@@ -142,12 +142,12 @@ const ManageUsers = () => {
         ...user,
         UserPassword: user.UserPassword
           ? (() => {
-              try {
-                return atob(user.UserPassword);
-              } catch (e) {
-                return user.UserPassword;
-              }
-            })()
+            try {
+              return atob(user.UserPassword);
+            } catch (e) {
+              return user.UserPassword;
+            }
+          })()
           : user.UserPassword,
       }));
 
@@ -208,12 +208,12 @@ const ManageUsers = () => {
         ...user,
         UserPassword: user.UserPassword
           ? (() => {
-              try {
-                return atob(user.UserPassword);
-              } catch {
-                return user.UserPassword;
-              }
-            })()
+            try {
+              return atob(user.UserPassword);
+            } catch {
+              return user.UserPassword;
+            }
+          })()
           : "",
       }));
 
@@ -347,9 +347,9 @@ const ManageUsers = () => {
       } else {
         SwalHelper.error(
           response.data?.Message ||
-            response.data?.message ||
-            response.data ||
-            "Failed to save user",
+          response.data?.message ||
+          response.data ||
+          "Failed to save user",
         );
       }
     } catch (error) {
@@ -373,9 +373,9 @@ const ManageUsers = () => {
       startLoading();
       const response = await agent.get(GetEMailSMS, {
         params: {
-          Action: "SendLoginIDPassword",
-          Type: "S",
-          ReferenceID: user.UserLoginID,
+          Purpose: "SendLoginIDPassword",
+          MessageType: "S",
+          Param1: user.UserLoginID,
         },
       });
 
@@ -459,8 +459,8 @@ const ManageUsers = () => {
       } else {
         SwalHelper.error(
           response.data?.Message ||
-            response.data ||
-            "Failed to update user status",
+          response.data ||
+          "Failed to update user status",
         );
       }
     } catch (error) {
@@ -515,11 +515,10 @@ const ManageUsers = () => {
           <button
             onClick={() => sendSMS(row)}
             disabled={!isActive}
-            className={`px-2 py-1 text-white text-xs font-medium rounded shadow-sm whitespace-nowrap ${
-              isActive
+            className={`px-2 py-1 text-white text-xs font-medium rounded shadow-sm whitespace-nowrap ${isActive
                 ? "bg-[#f0ad4e] hover:bg-[#ec971f]"
                 : "bg-gray-400 cursor-not-allowed"
-            }`}
+              }`}
           >
             SMS
           </button>
@@ -533,11 +532,10 @@ const ManageUsers = () => {
           <button
             onClick={() => editUser(row)}
             disabled={!isActive}
-            className={`px-2 py-1 text-white text-xs font-medium rounded shadow-sm ${
-              isActive
+            className={`px-2 py-1 text-white text-xs font-medium rounded shadow-sm ${isActive
                 ? "bg-[#337ab7] hover:bg-[#286090]"
                 : "bg-gray-400 cursor-not-allowed"
-            }`}
+              }`}
           >
             Edit
           </button>
@@ -550,11 +548,10 @@ const ManageUsers = () => {
         <div className="flex justify-center">
           <button
             onClick={() => toggleUserStatus(row)}
-            className={`px-2 py-1 text-white text-xs font-medium rounded shadow-sm transition-colors whitespace-nowrap ${
-              isActive
+            className={`px-2 py-1 text-white text-xs font-medium rounded shadow-sm transition-colors whitespace-nowrap ${isActive
                 ? "bg-[#d9534f] hover:bg-[#c9302c]"
                 : "bg-[#1e7e34] hover:bg-[#19692c]"
-            }`}
+              }`}
           >
             {isActive ? "Deactive" : "Active"}
           </button>
@@ -597,7 +594,6 @@ const ManageUsers = () => {
         ? "✓"
         : "✗";
     }
-
     if (column.key === "OfficeStaff") {
       return row.OfficeStaff === "true" || row.OfficeStaff === true ? "✓" : "✗";
     }
@@ -622,8 +618,6 @@ const ManageUsers = () => {
 
   // Table columns configuration
   const getUserTableColumns = () => {
-    // Themed header styling — uses the current ThemeContext color instead of a
-    // hardcoded gray background, with white text for contrast.
     const headerThemeClass = `text-center ${color || "bg-gray-100"} text-white`;
 
     const baseColumns = [
@@ -742,11 +736,10 @@ const ManageUsers = () => {
                   <button
                     onClick={toggleFormView}
                     disabled={!userType}
-                    className={`w-full md:w-auto px-8 py-2 rounded-md text-base font-semibold shadow-sm whitespace-nowrap transition-colors ${
-                      !userType
+                    className={`w-full md:w-auto px-8 py-2 rounded-md text-base font-semibold shadow-sm whitespace-nowrap transition-colors ${!userType
                         ? "bg-gray-400 cursor-not-allowed"
                         : "bg-[#1e7e34] hover:bg-[#19692c] text-white"
-                    }`}
+                      }`}
                   >
                     Add New User
                   </button>
@@ -808,7 +801,7 @@ const ManageUsers = () => {
 
                   <div className="mt-3 overflow-x-auto">
                     <FilteredTableComponent
-                      data={paginatedUsers}
+                      data={filteredUsers}
                       columns={getUserTableColumns()}
                       loading={loading}
                       searchable={true}
@@ -829,6 +822,9 @@ const ManageUsers = () => {
                       filterColumns={[]}
                       maxHeight="500px"
                       renderCell={renderUserTableCell}
+                      paginate={true}
+                      rowsPerPageOptions={[10, 20, 50, 100]}
+                      defaultRowsPerPage={10}
                     />
 
                     {/* Custom Pagination Info */}

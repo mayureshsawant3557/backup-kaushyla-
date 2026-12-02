@@ -11,6 +11,7 @@ namespace Portal.Entities.Exam
 
         public string ExaminationName { get; set; }
         public int ExaminatioYearID { get; set; }
+        public string? ExamCourseDuration { get; set; }
         public DateTime HallTicketDate { get; set; }
         public string ResultExaminationName { get; set; }
         public int ExamTypeID { get; set; }

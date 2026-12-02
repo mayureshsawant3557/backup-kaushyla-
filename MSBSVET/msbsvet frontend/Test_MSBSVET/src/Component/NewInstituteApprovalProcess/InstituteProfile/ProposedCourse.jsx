@@ -1042,7 +1042,7 @@ const ProposedCourse = () => {
                         pageCode: "ProposedCourse"
                     };
 
-                    const response = await agent.delete(`${DeleteProposedCourseUnitDetails}`, {
+                    const response = await agent.post(`${DeleteProposedCourseUnitDetails}`, {
                         data: {
                             instituteId: instituteId,
                             courseId: row.courseId,

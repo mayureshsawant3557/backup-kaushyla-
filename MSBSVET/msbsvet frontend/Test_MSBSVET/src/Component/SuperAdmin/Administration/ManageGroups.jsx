@@ -383,7 +383,7 @@ const ManageGroups = () => {
                 IsNew: groupFormData.displayNewImage === "Yes" ? 1 : 0,
                 IsActive: groupFormData.isActive === "Yes" ? 1 : 0,
                 RegionID: 1,
-                UserLoginID: userLoginID, // Replace with actual user ID
+                UserLoginID: userInfo?.UserLoginID, // Replace with actual user ID
                 IPAddress: ipAddress// Get actual IP if needed
             };
 
@@ -440,7 +440,7 @@ const ManageGroups = () => {
                 IsNew: group.IsNew ? 1 : 0,
                 IsActive: group.IsActive ? 1 : 0,
                 RegionID: 1,
-                UserLoginID: userLoginID,
+                UserLoginID: userInfo?.UserLoginID,
                 IPAddress: ipAddress
             }));
 

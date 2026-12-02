@@ -1,0 +1,21 @@
+project-includes = [
+  "services/chatbot/app/**",
+  "services/chatbot/tests/**",
+  "services/ocr/*.py",
+  "services/tts/*.py",
+  "scripts/*.py",
+]
+
+project-excludes = [
+  "**/venv/**",
+  "**/.venv/**",
+  "**/node_modules/**",
+  "**/__pycache__/**",
+  "**/.pytest_cache/**",
+  "**/chroma_db/**",
+  "**/pdfs/**",
+  "**/MSBSVET/**",
+  "**/bin/**",
+  "**/obj/**",
+  "**/dist/**",
+]

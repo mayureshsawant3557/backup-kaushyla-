@@ -236,15 +236,15 @@
   "Examination Circular": "Examination Circular",
   "Exam Pattern": "Exam Pattern",
   "Exam Timetable": "Exam Timetable",
-  "Certificate Verification (2016 - 2020)": "Certificate Verification (2016 - 2020)",
-  "Certificate Verification (2021 - 2022)": "Certificate Verification (2021 - 2022)",
-  "Download Certificate (2016 - 2020)": "Download Certificate (2016 - 2020)",
-  "Download Certificate (2021 - 2022)": "Download Certificate (2021 - 2022)",
+  "Certificate_Verification_2016_2020": "Certificate Verification (2016 - 2020)",
+  "Certificate_Verification_2021_2022": "Certificate Verification (2021 - 2022)",
+  "Download_Certificate_2016_2020": "Download Certificate (2016 - 2020)",
+  "Download_Certificate_2021_2022": "Download Certificate (2021 - 2022)",
   "STEP Program": "STEP Program",
   "Short Term Training Programs": "Short Term Training Programs",
-  "Help Desk": "Help Desk",
+  "Help_Desk": "Help Desk",
   "Contact Us": "Contact Us",
-  "Right To Information (RTI)": "Right to Information (RTI)",
+  "RTI": "Right to Information (RTI)",
   "Citizen Charter": "Citizen Charter",
   "Additional Resources": "Additional Resources",
   "Unauthorized Institutes": "Unauthorized Institutes",
@@ -572,7 +572,8 @@
       "startTiming": "Start Time",
       "endTiming": "End Time",
       "passingMarks": "Passing Marks",
-      "outOfMarks": "Out of Marks"
+      "outOfMarks": "Out of Marks",
+      "examYear": "Exam Year"
     }
   },
   "examSearch": {
@@ -607,6 +608,40 @@
       "examination": "Examination",
       "duration": "Duration",
       "courses": "Courses"
+    }
+  },
+  "examSearch": {
+    "title": "Exam Search",
+    "examinationTimetable" : "Examination Timetable",
+    "uploading" : "Uploading...",
+    "uploadTimetable" : "Upload Timetable",
+    "searching": "Searching...",
+    "search": "Search",
+    "saving": "Saving...",
+    "save": "Save",
+    "reset": "Reset",
+    "setDateTimePerSubject": "Set Date & Time per Subject",
+    "courseCount": "course(s)",
+    "subjectRowCount": "subject row(s)",
+    "allSubjectTypes": "(all subject types)",
+    "applyToAllRows": "Apply to all rows:",
+    "date": "Date",
+    "startTime": "Start Time",
+    "endTime": "End Time",
+    "selectTime": "Select time",
+    "applyToAll": "Apply to All",
+    "courseCode": "Course Code",
+    "courseName": "Course Name",
+    "subjectCode": "Subject Code",
+    "subjectName": "Subject Name",
+    "subjectType": "Subject Type",
+    
+    "filters": {
+      "examType" : "Exam Type",
+      "examYear" : "Exam Year",
+      "examination" : "Examination",
+      "duration" : "Duration",
+      "courses" : "Courses"
     }
   },
   "courseSearch": {

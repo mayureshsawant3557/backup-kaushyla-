@@ -175,7 +175,7 @@ namespace Portal.Server.Controllers.Institute
             }
         }
 
-        [HttpDelete("Delete_PromoterStaffMappingDetails")]
+        [HttpPost("Delete_PromoterStaffMappingDetails")]
         public IActionResult Delete_PromoterStaffMappingDetails([FromBody] PromotersDetailsEntity entity)
         {
             try
@@ -299,7 +299,7 @@ namespace Portal.Server.Controllers.Institute
             }
         }
 
-        [HttpDelete("DeleteProposedCourseUnitDetails")]
+        [HttpPost("DeleteProposedCourseUnitDetails")]
         public IActionResult DeleteProposedCourseUnitDetails([FromBody] ProposedCourseUnitDetailsEntity entity)
         {
             try

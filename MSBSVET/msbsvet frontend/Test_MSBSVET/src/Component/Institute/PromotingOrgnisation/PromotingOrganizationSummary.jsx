@@ -591,7 +591,7 @@ const PromotingOrganizationSummary = () => {
         const finalId = id || row?.InstituteID;
 
         openBlankPopup({
-            src: `/react/InstituteDetailsPrint?instituteId=${finalId}&courseCode=0`,
+            src: `/InstituteDetailsPrint?instituteId=${finalId}&courseCode=0`,
             title: "Institute Details",
             windowName: `InstitutePrint_${finalId}`,
         });
@@ -606,7 +606,7 @@ const PromotingOrganizationSummary = () => {
         const instituteId = applicationId.split("P")[1];
 
         openBlankPopup({
-            src: `/React/PromotingOrganizationPrint?instituteId=${instituteId}&promotingOrgId=${applicationId}&userLoginID=${userInfo?.UserLoginID}`,
+            src: `/PromotingOrganizationPrint?instituteId=${instituteId}&promotingOrgId=${applicationId}&userLoginID=${userInfo?.UserLoginID}`,
             title: "Promoting Organization Profile",
             windowName: "PromotingOrganizationPrint",
             width: 1000,
@@ -626,7 +626,7 @@ const PromotingOrganizationSummary = () => {
         const userLoginID = applicationId;
 
         openBlankPopup({
-            src: `/react/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${userLoginID}`,
+            src: `/StaffPrintApplicationForm?staffID=${staffID}&userLoginID=${userLoginID}`,
             title: "Staff Profile",
             windowName: `StaffPrint_${staffID}`,
         });
