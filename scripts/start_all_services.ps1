@@ -37,7 +37,7 @@ function Test-PortListening($port) {
 }
 
 # 1. OCR Microservice (Port 8000)
-Write-Host "`n[1/4] OCR Microservice (Port 8000)..." -ForegroundColor Yellow
+Write-Host "`n[1/5] OCR Microservice (Port 8000)..." -ForegroundColor Yellow
 if (Test-PortListening 8000) {
     Write-Host "  OCR is already running on port 8000." -ForegroundColor Green
 } else {
@@ -59,7 +59,7 @@ if (Test-PortListening 8000) {
 }
 
 # 2. Somya IndicTTS Neural Service (Port 8006)
-Write-Host "`n[2/4] Somya IndicTTS Service (Port 8006)..." -ForegroundColor Yellow
+Write-Host "`n[2/5] Somya IndicTTS Service (Port 8006)..." -ForegroundColor Yellow
 if (Test-PortListening 8006) {
     Write-Host "  TTS is already running on port 8006." -ForegroundColor Green
 } else {
@@ -81,7 +81,7 @@ if (Test-PortListening 8006) {
 }
 
 # 3. FastAPI Chatbot & RAG Microservice (Port 8005)
-Write-Host "`n[3/4] FastAPI Chatbot & RAG Microservice (Port 8005)..." -ForegroundColor Yellow
+Write-Host "`n[3/5] FastAPI Chatbot & RAG Microservice (Port 8005)..." -ForegroundColor Yellow
 if (Test-PortListening 8005) {
     Write-Host "  Chatbot is already running on port 8005." -ForegroundColor Green
 } else {
@@ -106,7 +106,7 @@ if (Test-PortListening 8005) {
 }
 
 # 4. ASP.NET Core Gateway (Port 5279)
-Write-Host "`n[4/4] ASP.NET Core Gateway (Port 5279)..." -ForegroundColor Yellow
+Write-Host "`n[4/5] ASP.NET Core Gateway (Port 5279)..." -ForegroundColor Yellow
 if (Test-PortListening 5279) {
     Write-Host "  Gateway is already running on port 5279." -ForegroundColor Green
 } else {
@@ -134,7 +134,29 @@ if (Test-PortListening 5279) {
     }
 }
 
+# 5. React Vite Frontend (Port 5173)
+Write-Host "`n[5/5] React Vite Frontend (Port 5173)..." -ForegroundColor Yellow
+if (Test-PortListening 5173) {
+    Write-Host "  Frontend is already running on port 5173." -ForegroundColor Green
+} else {
+    $frontendDir = "$ws\MSBSVET\msbsvet frontend\Test_MSBSVET"
+    if (Test-Path "$frontendDir\package.json") {
+        try {
+            Start-Process -FilePath "cmd.exe" `
+                -ArgumentList "/c", "npm run dev" `
+                -WorkingDirectory "$frontendDir" `
+                -WindowStyle Hidden
+            Write-Host "  Started Frontend from: $frontendDir" -ForegroundColor Green
+        } catch {
+            Write-Host "  [ERROR] Failed to start Frontend: $($_.Exception.Message)" -ForegroundColor Red
+        }
+    } else {
+        Write-Host "  [ERROR] Frontend directory not found: $frontendDir" -ForegroundColor Red
+    }
+}
+
 Write-Host "`nService Endpoints:" -ForegroundColor Cyan
+Write-Host "  - Frontend: http://localhost:5173/"
 Write-Host "  - OCR:      http://127.0.0.1:8000/health"
 Write-Host "  - TTS:      http://127.0.0.1:8006/health"
 Write-Host "  - Chatbot:  http://127.0.0.1:8005/api/health"
@@ -142,20 +164,21 @@ Write-Host "  - Gateway:  http://localhost:5279/api/chatbot/health"
 
 Write-Host "`nChecking live service health..." -ForegroundColor Cyan
 $endpoints = @(
-    @{ Name = "OCR (8000)";     Url = "http://127.0.0.1:8000/health" },
-    @{ Name = "TTS (8006)";     Url = "http://127.0.0.1:8006/health" },
-    @{ Name = "Chatbot (8005)"; Url = "http://127.0.0.1:8005/api/health" },
-    @{ Name = "Gateway (5279)"; Url = "http://localhost:5279/api/chatbot/health" }
+    @{ Name = "OCR (8000)";      Url = "http://127.0.0.1:8000/health" },
+    @{ Name = "TTS (8006)";      Url = "http://127.0.0.1:8006/health" },
+    @{ Name = "Chatbot (8005)";  Url = "http://127.0.0.1:8005/api/health" },
+    @{ Name = "Gateway (5279)";  Url = "http://localhost:5279/api/chatbot/health" },
+    @{ Name = "Frontend (5173)"; Url = "http://localhost:5173/" }
 )
 
 foreach ($ep in $endpoints) {
     $ok = $false
-    for ($i = 0; $i -lt 15; $i++) {
+    for ($i = 0; $i -lt 25; $i++) {
         try {
-            $resp = Invoke-RestMethod -Uri $ep.Url -TimeoutSec 2 -ErrorAction Stop
-            if ($resp) { $ok = $true; break }
+            $resp = Invoke-WebRequest -Uri $ep.Url -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+            if ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 400) { $ok = $true; break }
         } catch {
-            Start-Sleep -Milliseconds 800
+            Start-Sleep -Milliseconds 1000
         }
     }
     if ($ok) {
@@ -164,4 +187,4 @@ foreach ($ep in $endpoints) {
         Write-Host "  [STARTING] $($ep.Name)" -ForegroundColor Yellow
     }
 }
-Write-Host "`nAll microservices active." -ForegroundColor Cyan
+Write-Host "`nAll services active. Open http://localhost:5173/" -ForegroundColor Cyan

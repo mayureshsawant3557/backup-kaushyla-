@@ -5,13 +5,13 @@
 
 Write-Host "Stopping MSBSVET Kaushalya AI Microservices..." -ForegroundColor Yellow
 
-# Ports: 8000 (OCR), 8005 (Chatbot), 8006 (TTS), 8008 (Somya llama-server), 5279 (Gateway)
-$ports = @(8000, 8005, 8006, 8008, 5279)
+# Ports: 8000 (OCR), 8005 (Chatbot), 8006 (TTS), 8008 (Somya llama-server), 5279 (Gateway), 5173 (Frontend)
+$ports = @(8000, 8005, 8006, 8008, 5279, 5173)
 
 foreach ($port in $ports) {
-    $conns = Get-NetTCPConnection -LocalPort $port -ErrorAction SilentlyContinue
-    if ($conns) {
-        $pids = $conns.OwningProcess | Select-Object -Unique
+    $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+    $pids = @($conns | Select-Object -ExpandProperty OwningProcess -Unique | Where-Object { $_ -gt 0 })
+    if ($pids.Count -gt 0) {
         foreach ($p in $pids) {
             try {
                 Stop-Process -Id $p -Force -ErrorAction SilentlyContinue
